@@ -115,21 +115,17 @@ function showCustomerView(view, scroll = true) {
     dashboard: $('dashboard'),
     services: $('services'),
     order: $('order-now'),
-    appearance: $('appearance'),
     how: $('how'),
     support: $('support')
   };
   Object.entries(sections).forEach(([key, element]) => {
-    if (!element) return;
-    const active = key === view || (view === "wallet" && key === "dashboard");
-    element.classList.toggle('view-active', active);
-    element.hidden = !active;
-    element.setAttribute('aria-hidden', String(!active));
+    if (element) element.classList.toggle('view-active', key === view);
   });
   const hero = document.querySelector('.customer-page .hero');
   if (hero) hero.classList.toggle('hidden', Boolean(currentUser));
   const target = sections[view];
   if (view === 'wallet') {
+    sections.dashboard?.classList.add('view-active');
     if (scroll) $('wallet-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   } else if (scroll && target) {
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -318,7 +314,6 @@ async function refreshSession() {
   toggle("admin-nav", !isAdmin);
   toggle("admin-dashboard", !isAdmin);
   setText("user-label", currentUser ? (currentProfile?.full_name || currentUser.email) : "");
-  if (document.body.classList.contains("customer-page")) loadCustomerTheme();
   setText("auth-status", currentUser ? (isAdmin ? "Signed in as administrator" : "Signed in as " + currentUser.email) : "Sign in to view your account");
   setText("account-info", currentUser ? `Welcome, ${currentProfile?.full_name || currentUser.email}. Your account is active.` : "Your account activity will appear here after login.");
   const amount = $("topup-amount"); if (amount) amount.disabled = !currentUser;
@@ -387,16 +382,6 @@ function updateOrderPickerOptions() {
   if (!platformSelect || !categorySelect || !typeSelect || !serviceSelect) return;
 
   const previous = selectedService ? String(selectedService.id) : serviceSelect.value;
-  if (!services.length) {
-    platformSelect.innerHTML = '<option value="all">No platforms available</option>';
-    categorySelect.innerHTML = '<option value="all">No categories available</option>';
-    typeSelect.innerHTML = '<option value="all">No service types available</option>';
-    platformSelect.disabled = categorySelect.disabled = typeSelect.disabled = true;
-    serviceSelect.innerHTML = '<option value="">No services loaded</option>';
-    const emptyCount = $("order-filter-count"); if (emptyCount) emptyCount.textContent = "No services loaded";
-    return;
-  }
-  platformSelect.disabled = false;
   const oldPlatform = platformSelect.value || "all";
   const platforms = [...new Set(services.map(detectPlatform))].sort();
   const platformLabels = { instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", telegram: "Telegram", tiktok: "TikTok", twitter: "X / Twitter", spotify: "Spotify", linkedin: "LinkedIn", pinterest: "Pinterest", snapchat: "Snapchat", twitch: "Twitch", other: "Other / Unclassified" };
@@ -478,9 +463,7 @@ async function loadServices() {
       renderServices();
     }
 
-    // Always rebuild the cascading order filters after the catalogue is ready.
     populateOrderServiceSelect();
-    if ($("order-filter-count")) $("order-filter-count").textContent = `${services.length} services loaded`;
     if (isAdmin) {
       await loadAdminPricing();
     }
@@ -488,11 +471,6 @@ async function loadServices() {
   } catch (error) {
     if (list) list.innerHTML = '<div class="empty">Unable to load services. Please refresh and try again.</div>';
     if ($("service-count")) $("service-count").textContent = "Service catalogue unavailable";
-    if ($("order-filter-count")) $("order-filter-count").textContent = "Catalogue unavailable";
-    if ($("order-platform-filter")) { $("order-platform-filter").innerHTML = '<option value="all">All platforms</option>'; $("order-platform-filter").disabled = true; }
-    if ($("order-category-filter")) { $("order-category-filter").innerHTML = '<option value="all">All categories</option>'; $("order-category-filter").disabled = true; }
-    if ($("order-type-filter")) { $("order-type-filter").innerHTML = '<option value="all">All service types</option>'; $("order-type-filter").disabled = true; }
-    if ($("order-service-select")) $("order-service-select").innerHTML = '<option value="">Service catalogue could not be loaded</option>';
     console.error("Service loading error:", error);
   }
 }
@@ -662,35 +640,6 @@ function renderServices() {
   `).join("");
 }
 
-function updateTargetUrlGuidance(service) {
-  const input = $("order-target-url");
-  const label = $("order-target-label");
-  if (!input) return;
-  if (!service) {
-    input.placeholder = "Select a service first";
-    if (label) label.textContent = "Target URL";
-    return;
-  }
-  const platform = detectPlatform(service);
-  const guidance = {
-    instagram: ["Instagram target URL", "https://www.instagram.com/your-profile-or-post/"],
-    youtube: ["YouTube video or channel URL", "https://www.youtube.com/watch?v=..."],
-    facebook: ["Facebook profile, page or post URL", "https://www.facebook.com/..."],
-    telegram: ["Telegram channel, group or post link", "https://t.me/..."],
-    tiktok: ["TikTok profile or video URL", "https://www.tiktok.com/@username/video/..."],
-    twitter: ["X (Twitter) profile or post URL", "https://x.com/username/status/..."],
-    spotify: ["Spotify artist, track or playlist URL", "https://open.spotify.com/..."],
-    linkedin: ["LinkedIn profile or post URL", "https://www.linkedin.com/..."],
-    pinterest: ["Pinterest profile or pin URL", "https://www.pinterest.com/..."],
-    snapchat: ["Snapchat profile or public content URL", "https://www.snapchat.com/..."],
-    twitch: ["Twitch channel or clip URL", "https://www.twitch.tv/..."],
-    other: ["Target URL (use the link required by this service)", "https://... "]
-  };
-  const [title, placeholder] = guidance[platform] || guidance.other;
-  input.placeholder = placeholder;
-  if (label) label.textContent = title;
-}
-
 function selectService(id) {
   selectedService = services.find(
     service => String(service.id) === String(id)
@@ -699,7 +648,6 @@ function selectService(id) {
   if (!selectedService) return;
 
   $("selected-service-name").value = selectedService.name;
-  updateTargetUrlGuidance(selectedService);
   if ($("order-service-select")) $("order-service-select").value = String(selectedService.id);
 
   $("selected-service-rate").textContent =
@@ -1193,7 +1141,7 @@ async function rejectWalletRequest(requestId) {
   setMessage("admin-message", "Processing rejection...");
 
   try {
-    const { error } = await client
+    const { data, error } = await client
       .from("wallet_requests")
       .update({
         status: "rejected",
@@ -1202,9 +1150,18 @@ async function rejectWalletRequest(requestId) {
         reviewed_at: new Date().toISOString()
       })
       .eq("id", requestId)
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
     if (error) throw error;
+
+    if (!data) {
+      showToast("This request was already reviewed or is no longer pending.");
+      setMessage("admin-message", "No changes made. Refresh the wallet requests and check the current status.");
+      await Promise.all([loadAdminWalletRequests(), loadAdminStats()]);
+      return;
+    }
 
     showToast("Wallet request rejected.");
     setMessage("admin-message", "Request rejected.", "success");
@@ -1780,32 +1737,6 @@ async function refreshPricingAfterChange() {
   renderPricingServiceList();
 }
 
-
-/* CUSTOMER THEME PERSONALIZATION */
-const FOLLOWBULK_THEMES = ["ultimate", "cyber", "gaming", "elite"];
-function themeStorageKey() {
-  return `followbulk-theme:${currentUser?.id || "guest"}`;
-}
-function applyCustomerTheme(theme, persist = true) {
-  const selected = FOLLOWBULK_THEMES.includes(theme) ? theme : "ultimate";
-  document.body.dataset.theme = selected;
-  document.querySelectorAll("[data-theme-choice]").forEach(button => {
-    const active = button.dataset.themeChoice === selected;
-    button.classList.toggle("is-selected", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  if (persist) {
-    try { localStorage.setItem(themeStorageKey(), selected); } catch (error) { console.warn("Theme preference could not be saved", error); }
-  }
-  const note = $("theme-saved");
-  if (note) note.textContent = `Active theme: ${({ultimate:"Ultimate SMM",cyber:"Cyber Premium",gaming:"Gaming Dynamic",elite:"Elite SMM"})[selected]}. Your preference is saved on this device.`;
-}
-function loadCustomerTheme() {
-  let saved = "ultimate";
-  try { saved = localStorage.getItem(themeStorageKey()) || "ultimate"; } catch (_) {}
-  applyCustomerTheme(saved, false);
-}
-
 /* =========================================
    EVENT HANDLERS
    ========================================= */
@@ -1836,7 +1767,6 @@ function setupEvents() {
   on("order-service-select", "change", event => {
     if (!event.target.value) {
       selectedService = null;
-      updateTargetUrlGuidance(null);
       $("selected-service-name").value = "";
       $("selected-service-rate").textContent = "—";
       $("selected-service-min").textContent = "—";
@@ -1852,18 +1782,17 @@ function setupEvents() {
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
   on("refresh-customer-orders", "click", loadCustomerDashboardStats);
-  document.querySelectorAll("[data-theme-choice]").forEach(button => button.addEventListener("click", () => applyCustomerTheme(button.dataset.themeChoice)));
   on("menu-toggle", "click", () => {
     const menu = $("main-nav");
     if (!menu) return;
     const open = menu.classList.toggle("menu-open");
     $("menu-toggle").setAttribute("aria-expanded", String(open));
   });
-  document.querySelectorAll(".customer-page [data-view]").forEach(link => {
-    link.addEventListener("click", event => {
-      event.preventDefault();
-      showCustomerView(link.dataset.view);
-    });
+  document.addEventListener("click", event => {
+    const link = event.target.closest("[data-view]");
+    if (!link || !document.body.classList.contains('customer-page')) return;
+    event.preventDefault();
+    showCustomerView(link.dataset.view);
   });
   on("topup-form", "submit", submitTopup);
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
@@ -1892,7 +1821,6 @@ function setupEvents() {
 
 async function init() {
   setupEvents();
-  loadCustomerTheme();
 
   await Promise.all([
     refreshSession(),
