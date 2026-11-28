@@ -140,8 +140,8 @@
       </div>
 
       <form id="order-form" class="order-form">
-        <label for="order-target-url">Target URL
-          <input id="order-target-url" type="url" maxlength="2000" required disabled placeholder="https://www.instagram.com/...">
+        <label for="order-target-url"><span id="order-target-label">Target URL</span>
+          <input id="order-target-url" type="url" maxlength="2000" required disabled placeholder="Select a service first">
         </label>
         <label for="order-quantity">Quantity
           <input id="order-quantity" type="number" min="1" step="1" required disabled placeholder="Select a service first">
@@ -189,7 +189,12 @@
       <article class="dash-card" id="wallet-panel">
         <div class="eyebrow">WALLET</div>
         <h3>UPI wallet top-up</h3>
-        <p>Submit your payment reference for manual verification. Funds are not added automatically.</p>
+        <p>Pay directly using the QR below, then submit your UPI reference. Your balance is credited only after admin verification.</p>
+        <div class="upi-payment-box">
+          <img src="upi-qr.png" alt="Followbulk UPI payment QR for Najeeb Jalal" class="upi-qr-image">
+          <div class="upi-payment-details"><strong>UPI ID</strong><code>najeebjalal2802-1@okaxis</code><span>Pay using any UPI app. Enter the exact amount in the form below.</span></div>
+        </div>
+        <ol class="topup-steps"><li>Scan the QR using your UPI app.</li><li>Pay the amount you want to add to your Followbulk wallet.</li><li>Copy the UPI UTR / transaction reference from your payment app.</li><li>Enter the amount and reference below, then submit your request.</li><li>Wait for admin verification. A submitted request is not a wallet credit.</li></ol>
         <form id="topup-form">
           <label>Amount (₹)<input type="number" min="1" step="1" id="topup-amount" required placeholder="Enter amount"></label>
           <label>UPI UTR / Reference<input id="topup-utr" required maxlength="100" placeholder="Enter payment reference"></label>
@@ -237,10 +242,16 @@
     </div>
   </section>
   <section class="section support-section customer-view" id="support">
-    <div class="eyebrow">WE ARE HERE TO HELP</div>
-    <h2>Need help with an order?</h2>
-    <p>Keep your Followbulk order ID, service name and target link ready when asking for support. Never share your account password or payment OTP.</p>
-    <div class="support-note">For wallet requests, allow time for manual UPI reference verification. A submitted request is not a confirmed payment until it is approved.</div>
+    <div class="eyebrow">FOLLOWBULK HELP CENTRE</div>
+    <h2>How can we help?</h2>
+    <p class="support-intro">Use this guide to solve common questions and prepare the details needed when contacting Followbulk support.</p>
+    <div class="support-guide-grid">
+      <article class="support-guide-card"><span class="support-step">01</span><h3>Adding money to your wallet</h3><ol><li>Open Dashboard → Add funds.</li><li>Scan the Followbulk UPI QR and pay.</li><li>Enter the paid amount and exact UTR/reference.</li><li>Submit the request and wait for admin verification.</li></ol><p>Do not submit a second request for the same payment. Keep your UPI receipt until approval.</p></article>
+      <article class="support-guide-card"><span class="support-step">02</span><h3>Placing an order</h3><ol><li>Choose the correct platform and service.</li><li>Read the service price and quantity limits.</li><li>Paste the matching public profile, post, video or channel URL.</li><li>Enter a quantity within the displayed limits.</li></ol><p>Check the target link carefully before submitting. Do not share account passwords or OTPs.</p></article>
+      <article class="support-guide-card"><span class="support-step">03</span><h3>Checking an order</h3><p>Open your Dashboard and review Recent orders. Keep your Followbulk order ID, service name and target URL ready if an order needs attention.</p></article>
+      <article class="support-guide-card"><span class="support-step">04</span><h3>Payment or order problem</h3><p>For a wallet request, keep the payment receipt, amount, date/time and UTR. For an order, keep the order ID and target link. Never send your password, card PIN, UPI PIN or OTP.</p></article>
+    </div>
+    <div class="support-note"><strong>Important:</strong> Wallet top-ups are manually checked. Entering a UTR does not automatically prove payment or credit your wallet. Support contact details have not yet been configured on this site; ask the Followbulk administrator for the official support channel.</div>
   </section>
 </main>
 

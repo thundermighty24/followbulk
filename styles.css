@@ -627,3 +627,48 @@ body { background: #f6f7fb; }
 .admin-page .menu-panel { background:#111a31; border-color:rgba(148,169,211,.18); }
 .admin-page .menu-panel a { color:#edf3ff!important; }
 .admin-page .brand-mark { background:linear-gradient(145deg,#7657ff,#20b9ff); }
+
+
+/* V4 FIXES: explicit customer view visibility and accessible contrast */
+.customer-page .customer-view[hidden] { display:none !important; }
+.customer-page .customer-view.view-active:not([hidden]) { display:block !important; }
+.customer-page .theme-card strong,
+.customer-page .theme-card small,
+.customer-page .theme-card .theme-action { color:#f4f6ff !important; }
+.customer-page .theme-card small { color:#c4cee3 !important; }
+.customer-page .theme-action { color:#8fe5ff !important; }
+.customer-page .menu-panel a { color:#f4f6ff !important; font-weight:700; }
+.customer-page .menu-panel a:hover { background:rgba(255,255,255,.12); color:#ffffff !important; }
+.customer-page .finder-heading strong,
+.customer-page .order-service-finder label,
+.customer-page .order-preview label,
+.customer-page .catalogue-summary,
+.customer-page .catalogue-note { color:#f0f4ff !important; }
+.customer-page .finder-heading span,
+.customer-page .finder-tip { color:#c1cce2 !important; }
+.customer-page .service-card,
+.customer-page .service-item,
+.customer-page .service-row,
+.customer-page #services-list article { background:linear-gradient(145deg,var(--fb-surface),var(--fb-surface-2)) !important; color:#f3f6ff !important; border-color:var(--fb-line) !important; }
+.customer-page #services-list,
+.customer-page #services-list * { color:#eaf0ff; }
+.customer-page #services-list .btn,
+.customer-page #services-list button { color:#fff !important; }
+.customer-page .order-preview-grid div { background:linear-gradient(145deg,var(--fb-surface),var(--fb-surface-2)) !important; }
+.customer-page .order-preview-grid span { color:#c5d0e5 !important; }
+.customer-page .order-preview-grid strong { color:#ffffff !important; }
+.customer-page .support-guide-card { background:linear-gradient(145deg,var(--fb-surface),var(--fb-surface-2)); color:#f3f6ff; border:1px solid var(--fb-line); border-radius:16px; padding:20px; }
+.customer-page .support-guide-card h3 { color:#ffffff !important; }
+.customer-page .support-guide-card p,
+.customer-page .support-guide-card li { color:#d0daed !important; line-height:1.7; font-size:13px; }
+.support-guide-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:22px 0; }
+.support-step { display:inline-grid; place-items:center; width:34px; height:34px; border-radius:10px; background:var(--fb-accent); color:#fff; font-weight:800; margin-bottom:12px; }
+.upi-payment-box { display:flex; flex-direction:column; align-items:center; gap:12px; margin:18px 0; padding:16px; border-radius:16px; background:#ffffff; color:#202638; }
+.upi-qr-image { display:block; width:min(100%,360px); height:auto; border-radius:10px; }
+.upi-payment-details { display:flex; flex-direction:column; align-items:center; gap:5px; text-align:center; color:#202638; }
+.upi-payment-details code { color:#111827; font-size:14px; font-weight:800; overflow-wrap:anywhere; }
+.upi-payment-details span { color:#4b5563; font-size:12px; }
+.topup-steps { padding-left:22px; color:#d2dcef; font-size:13px; line-height:1.8; }
+.customer-page .topup-steps li { margin:4px 0; }
+.customer-page .support-note { color:#e4ebf8 !important; }
+@media(max-width:650px) { .support-guide-grid { grid-template-columns:1fr; } }

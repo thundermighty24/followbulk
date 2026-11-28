@@ -120,13 +120,16 @@ function showCustomerView(view, scroll = true) {
     support: $('support')
   };
   Object.entries(sections).forEach(([key, element]) => {
-    if (element) element.classList.toggle('view-active', key === view);
+    if (!element) return;
+    const active = key === view || (view === "wallet" && key === "dashboard");
+    element.classList.toggle('view-active', active);
+    element.hidden = !active;
+    element.setAttribute('aria-hidden', String(!active));
   });
   const hero = document.querySelector('.customer-page .hero');
   if (hero) hero.classList.toggle('hidden', Boolean(currentUser));
   const target = sections[view];
   if (view === 'wallet') {
-    sections.dashboard?.classList.add('view-active');
     if (scroll) $('wallet-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   } else if (scroll && target) {
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -659,6 +662,35 @@ function renderServices() {
   `).join("");
 }
 
+function updateTargetUrlGuidance(service) {
+  const input = $("order-target-url");
+  const label = $("order-target-label");
+  if (!input) return;
+  if (!service) {
+    input.placeholder = "Select a service first";
+    if (label) label.textContent = "Target URL";
+    return;
+  }
+  const platform = detectPlatform(service);
+  const guidance = {
+    instagram: ["Instagram target URL", "https://www.instagram.com/your-profile-or-post/"],
+    youtube: ["YouTube video or channel URL", "https://www.youtube.com/watch?v=..."],
+    facebook: ["Facebook profile, page or post URL", "https://www.facebook.com/..."],
+    telegram: ["Telegram channel, group or post link", "https://t.me/..."],
+    tiktok: ["TikTok profile or video URL", "https://www.tiktok.com/@username/video/..."],
+    twitter: ["X (Twitter) profile or post URL", "https://x.com/username/status/..."],
+    spotify: ["Spotify artist, track or playlist URL", "https://open.spotify.com/..."],
+    linkedin: ["LinkedIn profile or post URL", "https://www.linkedin.com/..."],
+    pinterest: ["Pinterest profile or pin URL", "https://www.pinterest.com/..."],
+    snapchat: ["Snapchat profile or public content URL", "https://www.snapchat.com/..."],
+    twitch: ["Twitch channel or clip URL", "https://www.twitch.tv/..."],
+    other: ["Target URL (use the link required by this service)", "https://... "]
+  };
+  const [title, placeholder] = guidance[platform] || guidance.other;
+  input.placeholder = placeholder;
+  if (label) label.textContent = title;
+}
+
 function selectService(id) {
   selectedService = services.find(
     service => String(service.id) === String(id)
@@ -667,6 +699,7 @@ function selectService(id) {
   if (!selectedService) return;
 
   $("selected-service-name").value = selectedService.name;
+  updateTargetUrlGuidance(selectedService);
   if ($("order-service-select")) $("order-service-select").value = String(selectedService.id);
 
   $("selected-service-rate").textContent =
@@ -1803,6 +1836,7 @@ function setupEvents() {
   on("order-service-select", "change", event => {
     if (!event.target.value) {
       selectedService = null;
+      updateTargetUrlGuidance(null);
       $("selected-service-name").value = "";
       $("selected-service-rate").textContent = "—";
       $("selected-service-min").textContent = "—";
@@ -1825,11 +1859,11 @@ function setupEvents() {
     const open = menu.classList.toggle("menu-open");
     $("menu-toggle").setAttribute("aria-expanded", String(open));
   });
-  document.addEventListener("click", event => {
-    const link = event.target.closest("[data-view]");
-    if (!link || !document.body.classList.contains('customer-page')) return;
-    event.preventDefault();
-    showCustomerView(link.dataset.view);
+  document.querySelectorAll(".customer-page [data-view]").forEach(link => {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      showCustomerView(link.dataset.view);
+    });
   });
   on("topup-form", "submit", submitTopup);
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
