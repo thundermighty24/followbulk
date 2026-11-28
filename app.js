@@ -349,6 +349,8 @@ async function refreshSession() {
   if (isAdmin && $("admin-dashboard")) {
     await loadAdminDashboard();
     await loadAdminPricing();
+    showAdminView("overview", false);
+    await loadConfiguredQr();
   }
 }
 
@@ -1568,12 +1570,22 @@ function renderPricingServiceList() {
     return matchesSearch && matchesCategory;
   });
 
+  if (!search && selectedCategory === "all") {
+    holder.innerHTML = '<div class="empty pricing-picker-empty">Choose a category or type a service name / provider ID to find a service. The full catalogue will not be loaded into this list.</div>';
+    return;
+  }
+
   if (!filtered.length) {
     holder.innerHTML = '<div class="empty">No matching services found.</div>';
     return;
   }
 
-  holder.innerHTML = filtered.map(service => `
+  const visibleServices = filtered.slice(0, 8);
+  const moreNote = filtered.length > visibleServices.length
+    ? `<p class="admin-results-note">Showing 8 of ${filtered.length} matches. Refine your search to narrow the list.</p>`
+    : "";
+
+  holder.innerHTML = visibleServices.map(service => `
     <div class="admin-list-row">
       <div>
         <strong>${escapeHTML(service.name)}</strong>
@@ -1586,7 +1598,7 @@ function renderPricingServiceList() {
         Edit markup
       </button>
     </div>
-  `).join("");
+  `).join("") + moreNote;
 }
 
 /* SELECT ONE SERVICE */
@@ -1737,6 +1749,82 @@ async function refreshPricingAfterChange() {
   renderPricingServiceList();
 }
 
+/* ADMIN WORKSPACE NAVIGATION */
+function showAdminView(view, scroll = true) {
+  if (!isAdmin) return;
+  const panels = document.querySelectorAll("[data-admin-panel]");
+  panels.forEach(panel => {
+    panel.hidden = panel.dataset.adminPanel !== view;
+  });
+  const hint = $("admin-view-hint");
+  const labels = {
+    pricing: "Pricing workspace — search or filter before editing an individual service.",
+    wallet: "Wallet workspace — verify the payment in your bank before approving a request.",
+    qr: "UPI QR workspace — publish only a QR image you have personally verified.",
+    customers: "Customer workspace — review registered customer accounts.",
+    orders: "Orders workspace — monitor recorded orders.",
+    overview: "Dashboard overview."
+  };
+  if (hint) hint.textContent = labels[view] || labels.overview;
+  document.querySelectorAll("[data-admin-view]").forEach(el => {
+    el.classList.toggle("is-active", el.dataset.adminView === view);
+  });
+  $("main-nav")?.classList.remove("menu-open");
+  $("menu-toggle")?.setAttribute("aria-expanded", "false");
+  const target = view === "overview" ? $("admin-dashboard") : document.querySelector(`[data-admin-panel="${view}"]`);
+  if (scroll && target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function loadConfiguredQr() {
+  const bucket = "followbulk-assets";
+  try {
+    const { data } = client.storage.from(bucket).getPublicUrl("payment/upi-qr");
+    const url = data?.publicUrl;
+    if (!url) return;
+    const response = await fetch(url + "?v=" + Date.now(), { method: "HEAD", cache: "no-store" });
+    if (!response.ok) return;
+    document.querySelectorAll(".upi-qr-image").forEach(img => { img.src = url + "?v=" + Date.now(); });
+    const preview = $("admin-qr-preview");
+    if (preview) preview.src = url + "?v=" + Date.now();
+  } catch (error) {
+    console.warn("Using the bundled QR image; remote QR is not configured yet.", error);
+  }
+}
+
+async function uploadAdminQr() {
+  if (!isAdmin || !currentUser) {
+    setMessage("admin-qr-message", "Sign in with an administrator account first.");
+    return;
+  }
+  const file = $("admin-qr-file")?.files?.[0];
+  if (!file) {
+    setMessage("admin-qr-message", "Choose a QR image first.");
+    return;
+  }
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+    setMessage("admin-qr-message", "Choose a PNG, JPG or WEBP image up to 5 MB.");
+    return;
+  }
+  const button = $("admin-qr-upload");
+  if (button) { button.disabled = true; button.textContent = "Uploading…"; }
+  try {
+    const { error } = await client.storage.from("followbulk-assets").upload("payment/upi-qr", file, {
+      upsert: true,
+      contentType: file.type,
+      cacheControl: "60"
+    });
+    if (error) throw error;
+    await loadConfiguredQr();
+    setMessage("admin-qr-message", "QR uploaded. The customer page will now use the new QR.", "success");
+    showToast("UPI QR updated.");
+  } catch (error) {
+    setMessage("admin-qr-message", "QR upload failed: " + error.message);
+    console.error("Admin QR upload error:", error);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Upload and publish QR"; }
+  }
+}
+
 /* =========================================
    EVENT HANDLERS
    ========================================= */
@@ -1814,6 +1902,18 @@ function setupEvents() {
   on("save-individual-markup", "click", saveIndividualMarkup);
   on("reset-individual-markup", "click", resetIndividualMarkup);
   on("admin-refresh-pricing", "click", loadAdminPricing);
+  on("admin-qr-upload", "click", uploadAdminQr);
+  on("admin-qr-file", "change", event => {
+    const file = event.target.files?.[0];
+    const preview = $("admin-qr-preview");
+    if (file && preview) preview.src = URL.createObjectURL(file);
+  });
+  document.addEventListener("click", event => {
+    const viewLink = event.target.closest("[data-admin-view]");
+    if (!viewLink || !document.body.classList.contains("admin-page")) return;
+    event.preventDefault();
+    showAdminView(viewLink.dataset.adminView);
+  });
   client.auth.onAuthStateChange(() => { setTimeout(() => refreshSession(), 0); });
 }
 
@@ -1826,6 +1926,7 @@ async function init() {
     refreshSession(),
     loadServices()
   ]);
+  await loadConfiguredQr();
 }
 
 document.addEventListener("DOMContentLoaded", init);

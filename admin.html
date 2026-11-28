@@ -13,7 +13,16 @@
 <header class="topbar">
   <a class="brand" href="admin.html"><span class="brand-mark">F</span>Follow<span>bulk</span></a>
   <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
-  <nav id="main-nav" class="menu-panel"><a href="#admin-dashboard">Control Centre</a><a href="customer.html">Customer site</a><a href="index.html">Home</a></nav>
+  <nav id="main-nav" class="menu-panel admin-menu">
+    <a href="#admin-dashboard" data-admin-view="overview">Dashboard overview</a>
+    <a href="#admin-pricing-panel" data-admin-view="pricing">Pricing management</a>
+    <a href="#admin-wallet-panel" data-admin-view="wallet">Wallet & payments</a>
+    <a href="#admin-qr-panel" data-admin-view="qr">UPI QR settings</a>
+    <a href="#admin-customer-panel" data-admin-view="customers">Customers</a>
+    <a href="#admin-order-panel" data-admin-view="orders">Recent orders</a>
+    <a href="customer.html">Customer site</a>
+    <a href="index.html">Home</a>
+  </nav>
   <div class="nav-actions">
     <span id="user-label"></span>
     <button class="btn btn-ghost" id="login-open">Login</button>
@@ -61,8 +70,17 @@
       </article>
     </div>
 
+    <div class="admin-quick-nav" aria-label="Admin quick access">
+      <button class="admin-quick-link" type="button" data-admin-view="pricing"><span>₹</span><strong>Pricing</strong><small>Markup controls</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="wallet"><span>↗</span><strong>Wallet</strong><small>Review top-ups</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="qr"><span>▦</span><strong>UPI QR</strong><small>Change payment QR</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="customers"><span>♙</span><strong>Customers</strong><small>Account directory</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="orders"><span>☷</span><strong>Orders</strong><small>Order monitoring</small></button>
+    </div>
+    <p class="admin-view-hint" id="admin-view-hint">Choose a workspace above. Only the selected workspace will be shown.</p>
+
     <!-- PRICING MANAGEMENT -->
-    <article class="dash-card admin-panel" id="admin-pricing-panel">
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-pricing-panel" data-admin-panel="pricing" hidden>
       <div class="section-heading">
         <div>
           <div class="eyebrow">REVENUE MANAGEMENT</div>
@@ -193,7 +211,24 @@
     </article>
     <!-- END PRICING MANAGEMENT -->
 
-    <article class="dash-card admin-panel">
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-qr-panel" data-admin-panel="qr" hidden>
+      <div class="section-heading">
+        <div><div class="eyebrow">PAYMENT SETTINGS</div><h3>UPI QR management</h3>
+        <p>Replace the QR displayed on the customer wallet top-up page.</p></div>
+      </div>
+      <div class="admin-qr-manager">
+        <img id="admin-qr-preview" class="admin-qr-preview" src="upi-qr.png" alt="Current Followbulk UPI QR preview">
+        <div class="admin-qr-controls">
+          <label for="admin-qr-file">Choose a replacement QR image</label>
+          <input id="admin-qr-file" type="file" accept="image/png,image/jpeg,image/webp">
+          <button class="btn btn-primary" type="button" id="admin-qr-upload">Upload and publish QR</button>
+          <p class="message" id="admin-qr-message">The customer payment page will use the published QR after upload.</p>
+          <small>Use a clear QR image. Check the preview and scan it with your own UPI app before publishing. Never upload a QR that you have not verified.</small>
+        </div>
+      </div>
+    </article>
+
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-wallet-panel" data-admin-panel="wallet" hidden>
       <div class="section-heading">
         <div><div class="eyebrow">PAYMENT REVIEW</div><h3>Wallet requests</h3></div>
         <button class="btn btn-light btn-small" id="admin-refresh-wallet">Refresh</button>
@@ -201,7 +236,7 @@
       <div id="admin-wallet-list" class="empty">Loading wallet requests...</div>
     </article>
 
-    <article class="dash-card admin-panel">
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-customer-panel" data-admin-panel="customers" hidden>
       <div class="section-heading">
         <div><div class="eyebrow">CUSTOMER DIRECTORY</div><h3>Customers</h3></div>
         <button class="btn btn-light btn-small" id="admin-refresh-customers">Refresh</button>
@@ -209,7 +244,7 @@
       <div id="admin-customer-list" class="empty">Loading customers...</div>
     </article>
 
-    <article class="dash-card admin-panel">
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-order-panel" data-admin-panel="orders" hidden>
       <div class="section-heading">
         <div><div class="eyebrow">ORDER MONITORING</div><h3>Recent orders</h3></div>
         <button class="btn btn-light btn-small" id="admin-refresh-orders">Refresh</button>
