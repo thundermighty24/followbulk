@@ -1317,9 +1317,10 @@ async function loadAdminPricing() {
       categoryMarkups[item.category] = Number(item.markup_percent);
     });
 
+    pricingPlatformOptions("pricing-category-platform");
+    pricingPlatformOptions("pricing-service-platform");
     populatePricingCategories();
     populatePricingServiceCategories();
-    renderPricingServiceList();
 
     setMessage("admin-pricing-message", "Pricing settings loaded.", "success");
 
@@ -1331,77 +1332,68 @@ async function loadAdminPricing() {
 
 /* CATEGORY MARKUP DROPDOWN */
 
+function pricingPlatformOptions(selectId, preserve = true) {
+  const select = $(selectId);
+  if (!select) return;
+  const previous = preserve ? select.value : "all";
+  const labels = { instagram:"Instagram", youtube:"YouTube", facebook:"Facebook", telegram:"Telegram", tiktok:"TikTok", twitter:"X / Twitter", spotify:"Spotify", linkedin:"LinkedIn", pinterest:"Pinterest", snapchat:"Snapchat", twitch:"Twitch", other:"Other / Unclassified" };
+  const platforms = [...new Set(services.map(detectPlatform))].sort();
+  select.innerHTML = '<option value="all">All platforms</option>' +
+    platforms.map(value => `<option value="${escapeHTML(value)}">${escapeHTML(labels[value] || value)}</option>`).join("");
+  select.value = platforms.includes(previous) ? previous : "all";
+}
+
+function getPricingPlatformServices(selectId) {
+  const platform = $(selectId)?.value || "all";
+  return services.filter(service => platform === "all" || detectPlatform(service) === platform);
+}
+
 function populatePricingCategories() {
   const select = $("pricing-category");
   if (!select) return;
-
   const previous = select.value;
-
-  const categories = [...new Set(
-    services.map(service => service.category).filter(Boolean)
-  )].sort();
-
-  select.innerHTML = '<option value="">Choose a category</option>';
-
-  categories.forEach(category => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    select.appendChild(option);
-  });
-
-  if (categories.includes(previous)) {
-    select.value = previous;
-  }
-
+  const categories = [...new Set(getPricingPlatformServices("pricing-category-platform")
+    .map(service => String(service.category || "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  select.innerHTML = '<option value="">Choose a category</option>' +
+    categories.map(category => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
+  select.disabled = !categories.length;
+  if (categories.includes(previous)) select.value = previous;
   updateCategoryMarkupField();
 }
 
 function updateCategoryMarkupField() {
   const category = $("pricing-category")?.value;
   const input = $("category-markup");
-
   if (!input) return;
-
-  if (!category) {
-    input.value = "";
-    return;
-  }
-
-  input.value = Object.prototype.hasOwnProperty.call(categoryMarkups, category)
-    ? categoryMarkups[category]
-    : "";
+  input.value = category && Object.prototype.hasOwnProperty.call(categoryMarkups, category) ? categoryMarkups[category] : "";
 }
 
-/* NEW: INDIVIDUAL SERVICE CATEGORY FILTER */
-
+/* INDIVIDUAL PRICING CASCADE: PLATFORM → CATEGORY → TYPE → SEARCH */
 function populatePricingServiceCategories() {
   const select = $("pricing-service-category");
   if (!select) return;
-
   const previous = select.value;
+  const categories = [...new Set(getPricingPlatformServices("pricing-service-platform")
+    .map(service => String(service.category || "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  select.innerHTML = '<option value="all">All categories</option>' +
+    categories.map(category => `<option value="${escapeHTML(category)}">${escapeHTML(category)}</option>`).join("");
+  select.disabled = !categories.length;
+  select.value = categories.includes(previous) ? previous : "all";
+  populatePricingServiceTypes();
+}
 
-  const categories = [...new Set(
-    services
-      .map(service => service.category)
-      .filter(category => category && String(category).trim())
-  )].sort((a, b) => String(a).localeCompare(String(b)));
-
-  select.innerHTML = '<option value="all">All categories</option>';
-
-  categories.forEach(category => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    select.appendChild(option);
-  });
-
-  if (categories.includes(previous)) {
-    select.value = previous;
-  } else {
-    select.value = "all";
-  }
-
+function populatePricingServiceTypes() {
+  const select = $("pricing-service-type");
+  if (!select) return;
+  const category = $("pricing-service-category")?.value || "all";
+  const base = getPricingPlatformServices("pricing-service-platform")
+    .filter(service => category === "all" || String(service.category || "") === category);
+  const previous = select.value || "all";
+  const types = [...new Set(base.map(inferOrderServiceType))].sort((a,b) => a.localeCompare(b));
+  select.innerHTML = '<option value="all">All service types</option>' +
+    types.map(type => `<option value="${escapeHTML(type)}">${escapeHTML(type)}</option>`).join("");
+  select.disabled = !types.length;
+  select.value = types.includes(previous) ? previous : "all";
   renderPricingServiceList();
 }
 
@@ -1550,7 +1542,9 @@ function renderPricingServiceList() {
     .trim()
     .toLowerCase();
 
+  const selectedPlatform = $("pricing-service-platform")?.value || "all";
   const selectedCategory = $("pricing-service-category")?.value || "all";
+  const selectedType = $("pricing-service-type")?.value || "all";
 
   const filtered = services.filter(service => {
     const searchable = [
@@ -1563,14 +1557,14 @@ function renderPricingServiceList() {
 
     const matchesSearch = searchable.includes(search);
 
-    const matchesCategory =
-      selectedCategory === "all" ||
-      String(service.category || "") === selectedCategory;
+    const matchesPlatform = selectedPlatform === "all" || detectPlatform(service) === selectedPlatform;
+    const matchesCategory = selectedCategory === "all" || String(service.category || "") === selectedCategory;
+    const matchesType = selectedType === "all" || inferOrderServiceType(service) === selectedType;
 
-    return matchesSearch && matchesCategory;
+    return matchesSearch && matchesPlatform && matchesCategory && matchesType;
   });
 
-  if (!search && selectedCategory === "all") {
+  if (!search && selectedPlatform === "all" && selectedCategory === "all" && selectedType === "all") {
     holder.innerHTML = '<div class="empty pricing-picker-empty">Choose a category or type a service name / provider ID to find a service. The full catalogue will not be loaded into this list.</div>';
     return;
   }
@@ -1895,9 +1889,22 @@ function setupEvents() {
   on("save-default-markup", "click", saveDefaultMarkup);
   on("save-category-markup", "click", saveCategoryMarkup);
   on("reset-category-markup", "click", resetCategoryMarkup);
+  on("pricing-category-platform", "change", () => {
+    if ($("pricing-category")) $("pricing-category").value = "";
+    populatePricingCategories();
+  });
   on("pricing-category", "change", updateCategoryMarkupField);
+  on("pricing-service-platform", "change", () => {
+    if ($("pricing-service-category")) $("pricing-service-category").value = "all";
+    if ($("pricing-service-type")) $("pricing-service-type").value = "all";
+    populatePricingServiceCategories();
+  });
+  on("pricing-service-category", "change", () => {
+    if ($("pricing-service-type")) $("pricing-service-type").value = "all";
+    populatePricingServiceTypes();
+  });
+  on("pricing-service-type", "change", renderPricingServiceList);
   on("pricing-service-search", "input", renderPricingServiceList);
-  on("pricing-service-category", "change", renderPricingServiceList);
   on("pricing-service-list", "click", event => { const button = event.target.closest(".pricing-select-service"); if (button) selectPricingService(button.dataset.id); });
   on("save-individual-markup", "click", saveIndividualMarkup);
   on("reset-individual-markup", "click", resetIndividualMarkup);

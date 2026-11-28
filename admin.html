@@ -118,10 +118,11 @@
         <h4>Category markup</h4>
         <p>Set a markup for all services in a selected category.</p>
 
-        <label for="pricing-category">Select category</label>
-        <select id="pricing-category">
-          <option value="">Loading categories...</option>
-        </select>
+        <label for="pricing-category-platform">1. Choose platform</label>
+        <select id="pricing-category-platform"><option value="all">All platforms</option></select>
+        <label for="pricing-category">2. Choose service category</label>
+        <select id="pricing-category" disabled><option value="">Choose a platform first</option></select>
+        <p class="admin-field-hint">Choose a platform first to narrow the category list.</p>
 
         <div class="pricing-input-row">
           <label for="category-markup">Category markup (%)</label>
@@ -151,11 +152,13 @@
       <div class="pricing-settings">
         <h4>Individual service pricing</h4>
         <p>Search any service and set its own markup.</p>
-<label for="pricing-service-category">Filter by category</label>
-<select id="pricing-service-category">
-  <option value="all">All categories</option>
-</select>
-        <label for="pricing-service-search">Search services</label>
+<label for="pricing-service-platform">1. Choose platform</label>
+<select id="pricing-service-platform"><option value="all">All platforms</option></select>
+<label for="pricing-service-category">2. Choose category</label>
+<select id="pricing-service-category" disabled><option value="all">Choose a platform first</option></select>
+<label for="pricing-service-type">3. Choose service type</label>
+<select id="pricing-service-type" disabled><option value="all">All service types</option></select>
+<label for="pricing-service-search">4. Search service name or provider ID</label>
         <input
           id="pricing-service-search"
           type="search"

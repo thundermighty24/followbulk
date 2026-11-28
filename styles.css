@@ -734,3 +734,17 @@ body { background: #f6f7fb; }
   .admin-qr-manager { grid-template-columns:1fr; }
   .admin-qr-preview { max-width:280px; margin:auto; }
 }
+
+/* Admin pricing cascade controls */
+.admin-field-hint { color:#c5d2e8 !important; font-size:12px; margin:6px 0 14px; }
+.admin-page #pricing-category-platform,
+.admin-page #pricing-category,
+.admin-page #pricing-service-platform,
+.admin-page #pricing-service-category,
+.admin-page #pricing-service-type {
+  width:100%; min-height:46px; margin:7px 0 14px; border-radius:12px;
+  padding:10px 12px; background:#091326 !important; color:#f5f8ff !important;
+  border:1px solid #64799d !important;
+}
+.admin-page select:disabled { opacity:.62; }
+.admin-page .pricing-settings > label { display:block; margin-top:10px; }
