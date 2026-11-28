@@ -314,6 +314,7 @@ async function refreshSession() {
   toggle("admin-nav", !isAdmin);
   toggle("admin-dashboard", !isAdmin);
   setText("user-label", currentUser ? (currentProfile?.full_name || currentUser.email) : "");
+  if (document.body.classList.contains("customer-page")) loadCustomerTheme();
   setText("auth-status", currentUser ? (isAdmin ? "Signed in as administrator" : "Signed in as " + currentUser.email) : "Sign in to view your account");
   setText("account-info", currentUser ? `Welcome, ${currentProfile?.full_name || currentUser.email}. Your account is active.` : "Your account activity will appear here after login.");
   const amount = $("topup-amount"); if (amount) amount.disabled = !currentUser;
@@ -382,6 +383,16 @@ function updateOrderPickerOptions() {
   if (!platformSelect || !categorySelect || !typeSelect || !serviceSelect) return;
 
   const previous = selectedService ? String(selectedService.id) : serviceSelect.value;
+  if (!services.length) {
+    platformSelect.innerHTML = '<option value="all">No platforms available</option>';
+    categorySelect.innerHTML = '<option value="all">No categories available</option>';
+    typeSelect.innerHTML = '<option value="all">No service types available</option>';
+    platformSelect.disabled = categorySelect.disabled = typeSelect.disabled = true;
+    serviceSelect.innerHTML = '<option value="">No services loaded</option>';
+    const emptyCount = $("order-filter-count"); if (emptyCount) emptyCount.textContent = "No services loaded";
+    return;
+  }
+  platformSelect.disabled = false;
   const oldPlatform = platformSelect.value || "all";
   const platforms = [...new Set(services.map(detectPlatform))].sort();
   const platformLabels = { instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", telegram: "Telegram", tiktok: "TikTok", twitter: "X / Twitter", spotify: "Spotify", linkedin: "LinkedIn", pinterest: "Pinterest", snapchat: "Snapchat", twitch: "Twitch", other: "Other / Unclassified" };
@@ -463,7 +474,9 @@ async function loadServices() {
       renderServices();
     }
 
+    // Always rebuild the cascading order filters after the catalogue is ready.
     populateOrderServiceSelect();
+    if ($("order-filter-count")) $("order-filter-count").textContent = `${services.length} services loaded`;
     if (isAdmin) {
       await loadAdminPricing();
     }
@@ -471,6 +484,11 @@ async function loadServices() {
   } catch (error) {
     if (list) list.innerHTML = '<div class="empty">Unable to load services. Please refresh and try again.</div>';
     if ($("service-count")) $("service-count").textContent = "Service catalogue unavailable";
+    if ($("order-filter-count")) $("order-filter-count").textContent = "Catalogue unavailable";
+    if ($("order-platform-filter")) { $("order-platform-filter").innerHTML = '<option value="all">All platforms</option>'; $("order-platform-filter").disabled = true; }
+    if ($("order-category-filter")) { $("order-category-filter").innerHTML = '<option value="all">All categories</option>'; $("order-category-filter").disabled = true; }
+    if ($("order-type-filter")) { $("order-type-filter").innerHTML = '<option value="all">All service types</option>'; $("order-type-filter").disabled = true; }
+    if ($("order-service-select")) $("order-service-select").innerHTML = '<option value="">Service catalogue could not be loaded</option>';
     console.error("Service loading error:", error);
   }
 }
@@ -1728,6 +1746,32 @@ async function refreshPricingAfterChange() {
   renderPricingServiceList();
 }
 
+
+/* CUSTOMER THEME PERSONALIZATION */
+const FOLLOWBULK_THEMES = ["ultimate", "cyber", "gaming", "elite"];
+function themeStorageKey() {
+  return `followbulk-theme:${currentUser?.id || "guest"}`;
+}
+function applyCustomerTheme(theme, persist = true) {
+  const selected = FOLLOWBULK_THEMES.includes(theme) ? theme : "ultimate";
+  document.body.dataset.theme = selected;
+  document.querySelectorAll("[data-theme-choice]").forEach(button => {
+    const active = button.dataset.themeChoice === selected;
+    button.classList.toggle("is-selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  if (persist) {
+    try { localStorage.setItem(themeStorageKey(), selected); } catch (error) { console.warn("Theme preference could not be saved", error); }
+  }
+  const note = $("theme-saved");
+  if (note) note.textContent = `Active theme: ${({ultimate:"Ultimate SMM",cyber:"Cyber Premium",gaming:"Gaming Dynamic",elite:"Elite SMM"})[selected]}. Your preference is saved on this device.`;
+}
+function loadCustomerTheme() {
+  let saved = "ultimate";
+  try { saved = localStorage.getItem(themeStorageKey()) || "ultimate"; } catch (_) {}
+  applyCustomerTheme(saved, false);
+}
+
 /* =========================================
    EVENT HANDLERS
    ========================================= */
@@ -1773,6 +1817,7 @@ function setupEvents() {
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
   on("refresh-customer-orders", "click", loadCustomerDashboardStats);
+  document.querySelectorAll("[data-theme-choice]").forEach(button => button.addEventListener("click", () => applyCustomerTheme(button.dataset.themeChoice)));
   on("menu-toggle", "click", () => {
     const menu = $("main-nav");
     if (!menu) return;
@@ -1812,6 +1857,7 @@ function setupEvents() {
 
 async function init() {
   setupEvents();
+  loadCustomerTheme();
 
   await Promise.all([
     refreshSession(),

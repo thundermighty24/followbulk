@@ -580,3 +580,48 @@ body { background: #f6f7fb; }
 .order-service-finder .required-mark { color:#d04444; }
 .order-service-finder .finder-tip { margin:0; line-height:1.5; }
 @media(max-width:650px) { .order-filter-grid { grid-template-columns:1fr; gap:0; } .order-service-finder { padding:13px; } }
+
+
+/* FOLLOWBULK EXTREME PREMIUM THEMES */
+:root { --fb-bg:#080d1d; --fb-surface:#111a31; --fb-surface-2:#17233f; --fb-text:#edf3ff; --fb-muted:#9caecc; --fb-line:rgba(148,169,211,.18); --fb-accent:#7c5cff; --fb-accent-2:#25c8ff; }
+.customer-page { background:var(--fb-bg); color:var(--fb-text); transition:background .25s ease,color .25s ease; }
+.customer-page .topbar,.customer-page .stat-card,.customer-page .dash-card,.customer-page .order-preview,.customer-page .support-note,.customer-page .theme-card,.customer-page .order-service-finder { background:linear-gradient(145deg,var(--fb-surface),var(--fb-surface-2)); color:var(--fb-text); border-color:var(--fb-line); box-shadow:0 16px 42px rgba(0,0,0,.20); }
+.customer-page .brand,.customer-page h1,.customer-page h2,.customer-page h3,.customer-page .stat-card strong,.customer-page .order-preview-grid strong { color:var(--fb-text); }
+.customer-page p,.customer-page small,.customer-page .stat-card small,.customer-page .stat-card span,.customer-page .topbar nav a,.customer-page .finder-tip,.customer-page .finder-heading span { color:var(--fb-muted); }
+.customer-page input,.customer-page select,.customer-page textarea { background:#0b1428; color:var(--fb-text); border-color:var(--fb-line); }
+.customer-page .stat-welcome { background:radial-gradient(circle at 90% 10%,var(--fb-accent-2),transparent 36%),linear-gradient(135deg,var(--fb-accent),#111a31 75%); }
+.customer-page .btn { background:linear-gradient(115deg,var(--fb-accent),var(--fb-accent-2)); color:#fff; border:1px solid transparent; box-shadow:0 8px 24px color-mix(in srgb,var(--fb-accent) 28%,transparent); }
+.customer-page .btn-light,.customer-page .btn-ghost { background:var(--fb-surface-2); color:var(--fb-text); border:1px solid var(--fb-line); }
+.customer-page .menu-panel { background:var(--fb-surface); border-color:var(--fb-line); }
+.customer-page .menu-panel a { color:var(--fb-text)!important; }
+.customer-page .hero-panel { background:radial-gradient(circle at 80% 10%,var(--fb-accent-2),transparent 34%),linear-gradient(145deg,var(--fb-surface),#080d1d); border:1px solid var(--fb-line); }
+.customer-page[data-theme="cyber"] { --fb-accent:#087bff; --fb-accent-2:#25e5ff; --fb-bg:#050d1a; --fb-surface:#0a1b32; --fb-surface-2:#102744; }
+.customer-page[data-theme="gaming"] { --fb-accent:#f12b42; --fb-accent-2:#ff8a42; --fb-bg:#100b0d; --fb-surface:#1c1216; --fb-surface-2:#2a171c; }
+.customer-page[data-theme="elite"] { --fb-accent:#8656ff; --fb-accent-2:#29b8ff; --fb-bg:#0c0b20; --fb-surface:#191638; --fb-surface-2:#24204b; }
+.customer-page[data-theme="ultimate"] { --fb-accent:#7657ff; --fb-accent-2:#20b9ff; }
+.theme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:22px; }
+.theme-card { display:flex; flex-direction:column; align-items:flex-start; gap:9px; text-align:left; padding:16px; border:1px solid var(--fb-line); border-radius:18px; cursor:pointer; transition:transform .2s,border-color .2s,box-shadow .2s; }
+.theme-card:hover { transform:translateY(-3px); }
+.theme-card.is-selected { border:2px solid var(--fb-accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--fb-accent) 18%,transparent); }
+.theme-card strong { color:var(--fb-text); font-size:15px; }
+.theme-card small { color:var(--fb-muted); }
+.theme-swatch { width:100%; height:82px; border-radius:12px; border:1px solid var(--fb-line); }
+.swatch-ultimate { background:radial-gradient(circle at 80% 20%,#27baff,transparent 30%),linear-gradient(120deg,#17123d,#080e20); }
+.swatch-cyber { background:radial-gradient(circle at 75% 30%,#22e8ff,transparent 28%),linear-gradient(120deg,#061b42,#087bff); }
+.swatch-gaming { background:radial-gradient(circle at 75% 30%,#ff8a42,transparent 25%),linear-gradient(120deg,#13090d,#f12b42); }
+.swatch-elite { background:radial-gradient(circle at 75% 30%,#29b8ff,transparent 28%),linear-gradient(120deg,#21134d,#8656ff); }
+.theme-action { color:var(--fb-accent-2); font-size:12px; font-weight:800; }
+.theme-saved { color:var(--fb-muted); font-size:12px; }
+@media(max-width:650px) { .theme-grid { grid-template-columns:1fr; } }
+
+/* ADMIN CONTROL CENTRE — independent premium styling */
+.admin-page { background:#080d1d; color:#edf3ff; }
+.admin-page .topbar,.admin-page .dash-card,.admin-page .admin-panel,.admin-page .admin-welcome { background:linear-gradient(145deg,#111a31,#17233f); color:#edf3ff; border-color:rgba(148,169,211,.18); box-shadow:0 16px 42px rgba(0,0,0,.20); }
+.admin-page .brand,.admin-page h1,.admin-page h2,.admin-page h3,.admin-page strong { color:#edf3ff; }
+.admin-page p,.admin-page small,.admin-page .topbar nav a,.admin-page label { color:#9caecc; }
+.admin-page input,.admin-page select,.admin-page textarea { background:#0b1428; color:#edf3ff; border-color:rgba(148,169,211,.2); }
+.admin-page .btn { background:linear-gradient(115deg,#7657ff,#20b9ff); color:#fff; border:1px solid transparent; }
+.admin-page .btn-light,.admin-page .btn-ghost { background:#17233f; color:#edf3ff; border:1px solid rgba(148,169,211,.18); }
+.admin-page .menu-panel { background:#111a31; border-color:rgba(148,169,211,.18); }
+.admin-page .menu-panel a { color:#edf3ff!important; }
+.admin-page .brand-mark { background:linear-gradient(145deg,#7657ff,#20b9ff); }
