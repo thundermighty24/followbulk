@@ -782,3 +782,56 @@ body { background: #f6f7fb; }
 .customer-page .stat-balance strong { color:var(--fb-accent-2); }
 .customer-page .customer-stats-grid { align-items:stretch; }
 .customer-page .customer-stats-grid .stat-card { min-height:118px; display:flex; flex-direction:column; justify-content:center; }
+
+
+/* Customer dashboard layout and order history */
+@media (min-width:761px) {
+  .customer-page .customer-stats-grid > .stat-card:nth-child(7) { grid-column: 2; }
+}
+.customer-page .customer-order-toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:10px;
+  margin:10px 0 14px;
+}
+.customer-page .customer-order-toolbar label {
+  color:var(--muted);
+  font-size:12px;
+  font-weight:600;
+}
+.customer-page .customer-order-toolbar select {
+  min-width:160px;
+  padding:9px 34px 9px 11px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--surface-2);
+  color:var(--ink);
+  font:inherit;
+  font-size:12px;
+}
+.customer-page .customer-order-list { display:grid; gap:9px; }
+.customer-page .customer-order-item {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--surface-2) 76%,transparent);
+}
+.customer-page .customer-order-main { min-width:0; flex:1; }
+.customer-page .customer-order-title { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.customer-page .customer-order-title strong { color:var(--ink); font-size:13px; overflow-wrap:anywhere; }
+.customer-page .customer-order-ref { color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; }
+.customer-page .customer-order-meta { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:7px; color:var(--muted); font-size:11px; }
+.customer-page .customer-order-item .request-status { flex:0 0 auto; text-transform:capitalize; }
+@media (max-width:760px) {
+  .customer-page .customer-stats-grid > .stat-card:nth-child(7) { grid-column:auto; }
+  .customer-page .customer-order-toolbar { justify-content:space-between; }
+  .customer-page .customer-order-item { align-items:flex-start; }
+}
+@media (max-width:420px) {
+  .customer-page .customer-order-item { flex-direction:column; }
+}
