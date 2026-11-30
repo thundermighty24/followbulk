@@ -2064,6 +2064,7 @@ async function init() {
     refreshSession(),
     loadServices()
   ]);
+  if (currentUser) showCustomerView("dashboard", false);
   await loadConfiguredQr();
 }
 
