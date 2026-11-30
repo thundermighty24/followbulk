@@ -125,36 +125,31 @@ function applyCustomerTheme(theme, announce = false) {
 }
 
 function showCustomerView(view, scroll = true) {
-  if (!$('services') || !$('dashboard')) return;
   const sections = {
-    dashboard: $('dashboard'),
-    services: $('services'),
-    order: $('order-now'),
-    wallet: $('dashboard'),
-    appearance: $('appearance'),
-    how: $('how'),
-    support: $('support')
+    dashboard: $("dashboard"),
+    services: $("services"),
+    order: $("order-now"),
+    appearance: $("appearance"),
+    how: $("how"),
+    support: $("support")
   };
+  const activeView = view === "wallet" ? "dashboard" : view;
   Object.entries(sections).forEach(([key, element]) => {
     if (!element) return;
-    const active = key === view || (view === "wallet" && key === "dashboard");
+    const active = key === activeView;
     element.classList.toggle("view-active", active);
     element.hidden = !active;
     element.style.display = active ? "block" : "none";
   });
-  const hero = document.querySelector('.customer-page .hero');
-  if (hero) hero.classList.toggle('hidden', Boolean(currentUser));
-  const target = sections[view];
-  if (view === 'wallet') {
-    sections.dashboard?.classList.add('view-active');
-    if (scroll) $('wallet-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } else if (scroll && target) {
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const hero = document.querySelector(".customer-page .hero");
+  if (hero) hero.classList.toggle("hidden", Boolean(currentUser));
+  const target = view === "wallet" ? $("wallet-panel") : sections[activeView];
+  if (scroll && target) {
+    target.scrollIntoView({ behavior: "smooth", block: view === "wallet" ? "center" : "start" });
   }
-  $('main-nav')?.classList.remove('menu-open');
-  $('menu-toggle')?.setAttribute('aria-expanded', 'false');
+  $("main-nav")?.classList.remove("menu-open");
+  $("menu-toggle")?.setAttribute("aria-expanded", "false");
 }
-
 function renderCustomerOrderHistory() {
   const holder = $("customer-orders");
   const filter = $("customer-order-status-filter");
@@ -2060,6 +2055,7 @@ function setupEvents() {
 
 async function init() {
   setupEvents();
+  showCustomerView("dashboard", false);
   let savedTheme = "ultimate";
   try { savedTheme = localStorage.getItem("followbulk-customer-theme") || "ultimate"; } catch (_) {}
   applyCustomerTheme(savedTheme);
