@@ -207,6 +207,80 @@ function renderCustomerOrderHistory() {
   }).join("");
 }
 
+async function refreshCustomerOrderStatuses() {
+  const button = $("refresh-customer-orders");
+  if (!button || !currentUser) return;
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+
+  try {
+    const { data: sessionData, error: sessionError } = await client.auth.getSession();
+    if (sessionError) throw sessionError;
+
+    const accessToken = sessionData?.session?.access_token;
+    if (!accessToken) {
+      throw new Error("Your login session has expired. Please log in again.");
+    }
+
+    // Refresh only active provider orders belonging to this signed-in customer.
+    // Limit each click to 10 provider calls to avoid excessive API requests.
+    const activeOrders = customerOrderRows
+      .filter(order => {
+        const status = String(order.status || "").toLowerCase();
+        return Boolean(order.provider_order_id) &&
+          ["pending", "processing", "in_progress"].includes(status);
+      })
+      .slice(0, 10);
+
+    if (!activeOrders.length) {
+      await loadCustomerDashboardStats();
+      button.textContent = "No active orders";
+      return;
+    }
+
+    let refreshed = 0;
+    let failed = 0;
+
+    for (const order of activeOrders) {
+      try {
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/gcsmm-order-status`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${accessToken}`,
+            "apikey": SUPABASE_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ order_id: order.id })
+        });
+
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || `Status refresh failed (HTTP ${response.status}).`);
+        }
+        refreshed++;
+      } catch (error) {
+        failed++;
+        console.error("Order status refresh failed:", order.id, error);
+      }
+    }
+
+    await loadCustomerDashboardStats();
+    button.textContent = failed
+      ? `Updated ${refreshed}; ${failed} failed`
+      : `Updated ${refreshed}`;
+  } catch (error) {
+    console.error("Customer order status refresh error:", error);
+    button.textContent = "Refresh failed";
+  } finally {
+    button.disabled = false;
+    window.setTimeout(() => {
+      if (button.isConnected) button.textContent = originalLabel;
+    }, 5000);
+  }
+}
+
 async function loadCustomerDashboardStats() {
   if (!currentUser || !$('customer-order-count')) return;
   const name = currentProfile?.full_name || currentUser.email || 'Customer';
@@ -236,7 +310,7 @@ async function loadCustomerDashboardStats() {
 
   try {
     const { data: rows, error } = await client.from('orders')
-      .select('id,charge,status,created_at,updated_at,service_name,quantity,target_url,start_count,remains')
+      .select('id,charge,status,created_at,updated_at,service_name,quantity,target_url,start_count,remains,provider_order_id')
       .eq('user_id', currentUser.id)
       .order('created_at', { ascending: false })
       .limit(50);
@@ -1982,7 +2056,7 @@ function setupEvents() {
   on("order-quantity", "change", updateOrderEstimate);
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
-  on("refresh-customer-orders", "click", loadCustomerDashboardStats);
+  on("refresh-customer-orders", "click", refreshCustomerOrderStatuses);
   on("customer-order-status-filter", "change", renderCustomerOrderHistory);
   on("menu-toggle", "click", () => {
     const menu = $("main-nav");
