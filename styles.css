@@ -748,3 +748,27 @@ body { background: #f6f7fb; }
 }
 .admin-page select:disabled { opacity:.62; }
 .admin-page .pricing-settings > label { display:block; margin-top:10px; }
+
+
+/* Customer order form validation feedback */
+.customer-page #order-message.warning {
+  display:block;
+  margin-top:12px;
+  padding:11px 13px;
+  border:1px solid rgba(255,184,77,.42);
+  border-radius:10px;
+  background:rgba(145,91,18,.16);
+  color:#ffd18a !important;
+  font-size:12px;
+  font-weight:700;
+}
+.customer-page #order-quantity[aria-invalid="true"] {
+  border-color:#f2a94b !important;
+  box-shadow:0 0 0 2px rgba(242,169,75,.14);
+}
+.customer-page #order-quantity[aria-invalid="false"] {
+  border-color:rgba(128,160,210,.38);
+}
+.customer-page #order-target-url::placeholder,
+.customer-page #order-quantity::placeholder { color:#9eabc4 !important; opacity:1; }
+.customer-page #place-order-button:disabled { opacity:.48; cursor:not-allowed; filter:saturate(.65); }
