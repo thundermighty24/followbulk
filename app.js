@@ -110,12 +110,28 @@ function detectCategory(service) {
 }
 
 /* CUSTOMER NAVIGATION AND OVERVIEW */
+function applyCustomerTheme(theme, announce = false) {
+  const allowed = ["ultimate", "cyber", "gaming", "elite"];
+  const selected = allowed.includes(theme) ? theme : "ultimate";
+  document.body.dataset.theme = selected;
+  document.querySelectorAll("[data-theme-choice]").forEach(button => {
+    const active = button.dataset.themeChoice === selected;
+    button.classList.toggle("is-selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  try { localStorage.setItem("followbulk-customer-theme", selected); } catch (_) {}
+  const status = $("theme-saved");
+  if (status && announce) status.textContent = "Theme saved on this device.";
+}
+
 function showCustomerView(view, scroll = true) {
   if (!$('services') || !$('dashboard')) return;
   const sections = {
     dashboard: $('dashboard'),
     services: $('services'),
     order: $('order-now'),
+    wallet: $('dashboard'),
+    appearance: $('appearance'),
     how: $('how'),
     support: $('support')
   };
@@ -1976,8 +1992,15 @@ function setupEvents() {
     $("menu-toggle").setAttribute("aria-expanded", String(open));
   });
   document.addEventListener("click", event => {
+    if (!document.body.classList.contains("customer-page")) return;
+    const themeButton = event.target.closest("[data-theme-choice]");
+    if (themeButton) {
+      event.preventDefault();
+      applyCustomerTheme(themeButton.dataset.themeChoice, true);
+      return;
+    }
     const link = event.target.closest("[data-view]");
-    if (!link || !document.body.classList.contains('customer-page')) return;
+    if (!link) return;
     event.preventDefault();
     showCustomerView(link.dataset.view);
   });
@@ -2033,6 +2056,9 @@ function setupEvents() {
 
 async function init() {
   setupEvents();
+  let savedTheme = "ultimate";
+  try { savedTheme = localStorage.getItem("followbulk-customer-theme") || "ultimate"; } catch (_) {}
+  applyCustomerTheme(savedTheme);
 
   await Promise.all([
     refreshSession(),
