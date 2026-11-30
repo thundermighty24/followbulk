@@ -161,6 +161,9 @@ function renderCustomerOrderHistory() {
     const status = String(order.status || "pending").toLowerCase();
     const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
     const orderRef = String(order.id || "").slice(0, 8).toUpperCase();
+    const targetUrl = String(order.target_url || "");
+    const safeTargetUrl = /^https?:\\/\\//i.test(targetUrl) ? targetUrl : "";
+    const updatedAt = order.updated_at || order.created_at;
     return `
       <article class="customer-order-item">
         <div class="customer-order-main">
@@ -170,6 +173,19 @@ function renderCustomerOrderHistory() {
             <span>${escapeHTML(formatDate(order.created_at))}</span>
             <span>Charge: ${escapeHTML(formatRupees(order.charge))}</span>
           </div>
+          <details class="customer-order-details">
+            <summary>View order details</summary>
+            <dl>
+              <div><dt>Order reference</dt><dd>#${escapeHTML(String(order.id || "—"))}</dd></div>
+              <div><dt>Target URL</dt><dd>${safeTargetUrl ? `<a href="${escapeHTML(safeTargetUrl)}" target="_blank" rel="noopener noreferrer">${escapeHTML(targetUrl)}</a>` : escapeHTML(targetUrl || "Not available")}</dd></div>
+              <div><dt>Quantity</dt><dd>${escapeHTML(order.quantity ?? "—")}</dd></div>
+              <div><dt>Amount charged</dt><dd>${escapeHTML(formatRupees(order.charge))}</dd></div>
+              <div><dt>Current status</dt><dd>${escapeHTML(safeStatus.replace("_", " "))}</dd></div>
+              <div><dt>Start count</dt><dd>${escapeHTML(order.start_count ?? "Not reported")}</dd></div>
+              <div><dt>Remaining quantity</dt><dd>${escapeHTML(order.remains ?? "Not reported")}</dd></div>
+              <div><dt>Last updated</dt><dd>${escapeHTML(formatDate(updatedAt))}</dd></div>
+            </dl>
+          </details>
         </div>
         <span class="request-status ${safeStatus}">${escapeHTML(safeStatus.replace("_", " "))}</span>
       </article>`;
@@ -205,7 +221,7 @@ async function loadCustomerDashboardStats() {
 
   try {
     const { data: rows, error } = await client.from('orders')
-      .select('id,charge,status,created_at,service_name,quantity')
+      .select('id,charge,status,created_at,updated_at,service_name,quantity,target_url,start_count,remains')
       .eq('user_id', currentUser.id)
       .order('created_at', { ascending: false })
       .limit(50);
