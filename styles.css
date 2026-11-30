@@ -835,3 +835,17 @@ body { background: #f6f7fb; }
 @media (max-width:420px) {
   .customer-page .customer-order-item { flex-direction:column; }
 }
+
+
+/* Expandable customer order details */
+.customer-page .customer-order-details { margin-top:11px; border-top:1px solid var(--line); padding-top:9px; }
+.customer-page .customer-order-details summary { color:var(--fb-accent-2,var(--accent)); cursor:pointer; font-size:11px; font-weight:700; }
+.customer-page .customer-order-details[open] summary { margin-bottom:10px; }
+.customer-page .customer-order-details dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 16px; margin:0; }
+.customer-page .customer-order-details dl > div { min-width:0; }
+.customer-page .customer-order-details dt { color:var(--muted); font-size:10px; margin-bottom:3px; }
+.customer-page .customer-order-details dd { margin:0; color:var(--ink); font-size:11px; overflow-wrap:anywhere; }
+.customer-page .customer-order-details a { color:var(--fb-accent-2,var(--accent)); text-decoration:underline; overflow-wrap:anywhere; }
+@media (max-width:520px) {
+  .customer-page .customer-order-details dl { grid-template-columns:1fr; }
+}
