@@ -852,3 +852,6 @@ body { background: #f6f7fb; }
 @media (max-width:520px) {
   .customer-page .customer-order-details dl { grid-template-columns:1fr; }
 }
+
+/* Safety fallback: keep the signed-in customer dashboard visible after boot. */
+.customer-page #dashboard.view-active { display: block !important; }
