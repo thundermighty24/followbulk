@@ -685,6 +685,30 @@ function selectService(id) {
   });
 }
 
+function getOrderQuantityIssue() {
+  if (!selectedService) return null;
+
+  const quantityInput = $("order-quantity");
+  const rawQuantity = quantityInput?.value ?? "";
+  const quantity = Number(rawQuantity);
+  const min = Number(selectedService.min_quantity);
+  const max = Number(selectedService.max_quantity);
+
+  if (rawQuantity.trim() === "" || !Number.isSafeInteger(quantity)) {
+    return "Enter a whole-number quantity.";
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) {
+    return "This service has invalid quantity limits. Please refresh the catalogue.";
+  }
+  if (quantity < min) {
+    return `Minimum quantity for this service is ${min}.`;
+  }
+  if (quantity > max) {
+    return `Maximum quantity for this service is ${max}.`;
+  }
+  return null;
+}
+
 function updateOrderFormAvailability() {
   const button = $("place-order-button");
   const urlInput = $("order-target-url");
@@ -692,10 +716,20 @@ function updateOrderFormAvailability() {
 
   if (!button || !urlInput || !quantityInput) return;
 
+  const quantityIssue = getOrderQuantityIssue();
   const canOrder = Boolean(currentUser && selectedService);
-  button.disabled = !canOrder;
+  button.disabled = !canOrder || Boolean(quantityIssue);
   urlInput.disabled = !currentUser;
   quantityInput.disabled = !canOrder;
+
+  const message = $("order-message");
+  if (quantityIssue) {
+    setMessage("order-message", quantityIssue);
+  } else if (message && /^(Enter a whole-number quantity|Minimum quantity for this service|Maximum quantity for this service|This service has invalid quantity limits)/.test(message.textContent.trim())) {
+    setMessage("order-message", currentUser
+      ? "Quantity is valid. Enter your target URL and continue."
+      : "Quantity is valid. Please log in before placing an order.");
+  }
 }
 
 function updateOrderEstimate() {
@@ -704,13 +738,16 @@ function updateOrderEstimate() {
 
   const rate = Number(selectedService?.customer_rate);
   const quantity = Number($("order-quantity")?.value);
+  const quantityIssue = getOrderQuantityIssue();
 
-  if (!selectedService || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+  if (!selectedService || quantityIssue || !Number.isFinite(rate) || rate <= 0) {
     estimate.textContent = "—";
+    updateOrderFormAvailability();
     return;
   }
 
   estimate.textContent = formatRupees(rate * quantity / 1000);
+  updateOrderFormAvailability();
 }
 
 function createOrderIdempotencyKey() {
@@ -1861,6 +1898,7 @@ function setupEvents() {
     selectService(event.target.value);
   });
   on("order-quantity", "input", updateOrderEstimate);
+  on("order-quantity", "change", updateOrderEstimate);
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
   on("refresh-customer-orders", "click", loadCustomerDashboardStats);
