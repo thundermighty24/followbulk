@@ -855,3 +855,9 @@ body { background: #f6f7fb; }
 
 /* Safety fallback: keep the signed-in customer dashboard visible after boot. */
 .customer-page #dashboard.view-active { display: block !important; }
+
+
+/* Improve readability of the white How It Works cards in the dark customer theme. */
+.customer-page #how .steps article { color: #172033; }
+.customer-page #how .steps article h3 { color: #172033; }
+.customer-page #how .steps article p { color: #526078; }
