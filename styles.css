@@ -772,3 +772,13 @@ body { background: #f6f7fb; }
 .customer-page #order-target-url::placeholder,
 .customer-page #order-quantity::placeholder { color:#9eabc4 !important; opacity:1; }
 .customer-page #place-order-button:disabled { opacity:.48; cursor:not-allowed; filter:saturate(.65); }
+
+
+/* Customer dashboard balance highlight */
+.customer-page .stat-balance {
+  border-color:color-mix(in srgb,var(--fb-accent-2) 52%,var(--fb-line));
+  background:radial-gradient(circle at 95% 5%,color-mix(in srgb,var(--fb-accent-2) 20%,transparent),transparent 52%),linear-gradient(145deg,var(--fb-surface),var(--fb-surface-2));
+}
+.customer-page .stat-balance strong { color:var(--fb-accent-2); }
+.customer-page .customer-stats-grid { align-items:stretch; }
+.customer-page .customer-stats-grid .stat-card { min-height:118px; display:flex; flex-direction:column; justify-content:center; }
