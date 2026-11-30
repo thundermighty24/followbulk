@@ -136,7 +136,11 @@ function showCustomerView(view, scroll = true) {
     support: $('support')
   };
   Object.entries(sections).forEach(([key, element]) => {
-    if (element) element.classList.toggle('view-active', key === view);
+    if (!element) return;
+    const active = key === view || (view === "wallet" && key === "dashboard");
+    element.classList.toggle("view-active", active);
+    element.hidden = !active;
+    element.style.display = active ? "block" : "none";
   });
   const hero = document.querySelector('.customer-page .hero');
   if (hero) hero.classList.toggle('hidden', Boolean(currentUser));
