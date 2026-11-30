@@ -631,7 +631,10 @@ body { background: #f6f7fb; }
 
 /* V4 FIXES: explicit customer view visibility and accessible contrast */
 .customer-page .customer-view[hidden] { display:none !important; }
-.customer-page .customer-view.view-active:not([hidden]) { display:block !important; }
+.customer-page .customer-view.view-active:not([hidden]) { display:block !important; visibility:visible !important; opacity:1 !important; }
+.customer-page #appearance.view-active:not([hidden]) { display:block !important; min-height:48vh; padding-top:32px; padding-bottom:48px; }
+.customer-page #appearance .theme-grid,
+.customer-page #appearance .theme-card { visibility:visible !important; opacity:1 !important; }
 .customer-page .theme-card strong,
 .customer-page .theme-card small,
 .customer-page .theme-card .theme-action { color:#f4f6ff !important; }
