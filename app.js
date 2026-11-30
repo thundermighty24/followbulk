@@ -162,7 +162,7 @@ function renderCustomerOrderHistory() {
     const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
     const orderRef = String(order.id || "").slice(0, 8).toUpperCase();
     const targetUrl = String(order.target_url || "");
-    const safeTargetUrl = /^https?:\\/\\//i.test(targetUrl) ? targetUrl : "";
+    const safeTargetUrl = (targetUrl.toLowerCase().startsWith("https://") || targetUrl.toLowerCase().startsWith("http://")) ? targetUrl : "";
     const updatedAt = order.updated_at || order.created_at;
     return `
       <article class="customer-order-item">
