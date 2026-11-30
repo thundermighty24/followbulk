@@ -19,6 +19,7 @@ let selectedService = null;
 let selectedPricingService = null;
 let pendingOrderIdempotencyKey = null;
 let authMode = "login";
+let customerOrderRows = [];
 
 let defaultMarkup = 30;
 let categoryMarkups = {};
@@ -134,6 +135,47 @@ function showCustomerView(view, scroll = true) {
   $('menu-toggle')?.setAttribute('aria-expanded', 'false');
 }
 
+function renderCustomerOrderHistory() {
+  const holder = $("customer-orders");
+  const filter = $("customer-order-status-filter");
+  if (!holder) return;
+
+  const selectedStatus = filter?.value || "all";
+  const rows = selectedStatus === "all"
+    ? customerOrderRows
+    : customerOrderRows.filter(order => String(order.status || "pending").toLowerCase() === selectedStatus);
+
+  if (!customerOrderRows.length) {
+    holder.className = "empty";
+    holder.textContent = "No orders yet. Your order activity will appear here.";
+    return;
+  }
+  if (!rows.length) {
+    holder.className = "empty";
+    holder.textContent = "No orders match this status filter.";
+    return;
+  }
+
+  holder.className = "customer-order-list";
+  holder.innerHTML = rows.map(order => {
+    const status = String(order.status || "pending").toLowerCase();
+    const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
+    const orderRef = String(order.id || "").slice(0, 8).toUpperCase();
+    return `
+      <article class="customer-order-item">
+        <div class="customer-order-main">
+          <div class="customer-order-title"><strong>${escapeHTML(order.service_name || "Service order")}</strong><span class="customer-order-ref">#${escapeHTML(orderRef)}</span></div>
+          <div class="customer-order-meta">
+            <span>Qty: ${escapeHTML(order.quantity ?? "—")}</span>
+            <span>${escapeHTML(formatDate(order.created_at))}</span>
+            <span>Charge: ${escapeHTML(formatRupees(order.charge))}</span>
+          </div>
+        </div>
+        <span class="request-status ${safeStatus}">${escapeHTML(safeStatus.replace("_", " "))}</span>
+      </article>`;
+  }).join("");
+}
+
 async function loadCustomerDashboardStats() {
   if (!currentUser || !$('customer-order-count')) return;
   const name = currentProfile?.full_name || currentUser.email || 'Customer';
@@ -166,22 +208,17 @@ async function loadCustomerDashboardStats() {
       .select('id,charge,status,created_at,service_name,quantity')
       .eq('user_id', currentUser.id)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(50);
     if (error) throw error;
+    customerOrderRows = rows || [];
+    renderCustomerOrderHistory();
+  } catch (error) {
+    customerOrderRows = [];
     const holder = $('customer-orders');
     if (holder) {
-      if (!rows?.length) holder.textContent = 'No orders yet. Your order activity will appear here.';
-      else holder.innerHTML = rows.map(order => `
-        <div class="request-row customer-order-row">
-          <div><strong>${escapeHTML(order.service_name || 'Service order')}</strong>
-          <small>Quantity: ${escapeHTML(order.quantity ?? '—')} · ${formatDate(order.created_at)}</small>
-          <small>Charge: ${formatRupees(order.charge)}</small></div>
-          <span class="request-status ${escapeHTML(order.status || 'pending')}">${escapeHTML(order.status || 'pending')}</span>
-        </div>`).join('');
+      holder.className = "empty";
+      holder.textContent = 'Unable to load your order history right now.';
     }
-  } catch (error) {
-    const holder = $('customer-orders');
-    if (holder) holder.textContent = 'Unable to load your order history right now.';
     console.error('Customer order history error:', error);
   }
 
@@ -1915,6 +1952,7 @@ function setupEvents() {
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
   on("refresh-customer-orders", "click", loadCustomerDashboardStats);
+  on("customer-order-status-filter", "change", renderCustomerOrderHistory);
   on("menu-toggle", "click", () => {
     const menu = $("main-nav");
     if (!menu) return;
