@@ -1,1 +1,294 @@
+
 <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17152f">
+  <title>Followbulk — Customer Panel</title>
+  <meta name="description" content="Explore services, place orders and manage your Followbulk wallet.">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="customer-page">
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">F</span>Follow<span>bulk</span></a>
+  <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false">☰</button>
+  <nav id="main-nav" class="menu-panel">
+    <a href="#dashboard" data-view="dashboard">Dashboard</a>
+    <a href="#services" data-view="services">Services</a>
+    <a href="#order-now" data-view="order">New order</a>
+    <a href="#dashboard" data-view="wallet">Add funds</a>
+    <a href="#appearance" data-view="appearance">Personalize theme</a>
+    <a href="#how" data-view="how">How it works</a>
+    <a href="#support" data-view="support">Help & support</a>
+  </nav>
+  <div class="nav-actions">
+    <span id="user-label"></span>
+    <button class="btn btn-ghost" id="login-open">Login</button>
+    <button class="btn" id="signup-open">Create account</button>
+    <button class="btn btn-ghost hidden" id="logout">Log out</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">WELCOME TO FOLLOWBULK</div>
+      <h1>Your social growth.<br><span>One simple place.</span></h1>
+      <p>Explore social media services, manage your account and keep track of your requests with Followbulk.</p>
+      <div class="hero-actions">
+        <a class="btn" href="#services" data-view="services">Explore services</a>
+        <button class="btn btn-light" id="hero-signup">Get started</button>
+      </div>
+      <div class="trust">
+        <span>✓ Simple dashboard</span>
+        <span>✓ Clear pricing</span>
+        <span>✓ UPI top-up requests</span>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <div class="panel-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span><small>FOLLOWBULK WORKSPACE</small></div>
+      <div class="growth-card">
+        <small>YOUR SOCIAL WORKSPACE</small>
+        <h2>Everything in one place.</h2>
+        <p>Explore · Manage · Track</p>
+        <div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="panel-foot"><span>Your account</span><b>Ready to explore</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section customer-view" id="services">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">SERVICE CATALOGUE</div>
+        <h2>Find your service</h2>
+        <p>Choose a platform, filter by category or search by service name.</p>
+      </div>
+      <button class="btn btn-light" id="refresh-services">Refresh catalogue</button>
+    </div>
+    <div class="catalogue-tools">
+      <input id="service-search" type="search" placeholder="Search services..." aria-label="Search services">
+      <select id="platform-filter" aria-label="Filter by platform">
+        <option value="all">All platforms</option>
+        <option value="instagram">Instagram</option>
+        <option value="youtube">YouTube</option>
+        <option value="facebook">Facebook</option>
+        <option value="telegram">Telegram</option>
+        <option value="other">Other / Unclassified</option>
+      </select>
+      <select id="category-filter" aria-label="Filter by category">
+        <option value="all">All categories</option>
+      </select>
+    </div>
+    <div class="catalogue-summary">
+      <span id="service-count">Loading services...</span>
+      <span>Prices are per 1,000</span>
+    </div>
+    <div id="services-list" class="service-list">
+      <div class="empty">Loading services...</div>
+    </div>
+    <p class="catalogue-note">Browse the catalogue or choose any active service directly from the New Order dropdown.</p>
+  </section>
+
+  <section class="section order-section customer-view" id="order-now">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">QUICK ORDER</div>
+        <h2>Order details</h2>
+        <p>Select a service, add its target link and quantity, then submit securely.</p>
+      </div>
+    </div>
+    <div class="order-preview">
+      <div class="order-service-finder">
+        <div class="finder-heading">
+          <strong>Find the right service</strong>
+          <span id="order-filter-count">Loading services...</span>
+        </div>
+        <div class="order-filter-grid">
+          <label for="order-platform-filter">1. Platform
+            <select id="order-platform-filter" aria-label="Choose platform">
+              <option value="all">All platforms</option>
+            </select>
+          </label>
+          <label for="order-category-filter">2. Category
+            <select id="order-category-filter" aria-label="Choose service category" disabled>
+              <option value="all">All categories</option>
+            </select>
+          </label>
+          <label for="order-type-filter">3. Service type
+            <select id="order-type-filter" aria-label="Choose service type" disabled>
+              <option value="all">All service types</option>
+            </select>
+          </label>
+        </div>
+        <label for="order-service-search">4. Search by service name or ID
+          <input id="order-service-search" type="search" placeholder="Example: Instagram followers or service ID 123" autocomplete="off">
+        </label>
+        <label for="order-service-select">5. Select your service <span class="required-mark">*</span></label>
+        <select id="order-service-select" class="order-service-select" aria-label="Choose a service">
+          <option value="">Loading available services...</option>
+        </select>
+        <p class="finder-tip">Tip: Select a platform and category first to shorten the list. Search also matches service IDs.</p>
+      </div>
+      <input id="selected-service-name" type="hidden" value="">
+      <div class="order-preview-grid">
+        <div><span>Price / 1,000</span><strong id="selected-service-rate">—</strong></div>
+        <div><span>Minimum quantity</span><strong id="selected-service-min">—</strong></div>
+        <div><span>Maximum quantity</span><strong id="selected-service-max">—</strong></div>
+      </div>
+
+      <form id="order-form" class="order-form">
+        <label for="order-target-url"><span id="order-target-label">Target URL</span>
+          <input id="order-target-url" type="url" maxlength="2000" required disabled placeholder="Choose a service first" autocomplete="url">
+        </label>
+        <label for="order-quantity">Quantity
+          <input id="order-quantity" type="number" min="1" step="1" required disabled placeholder="Choose a service first" inputmode="numeric">
+        </label>
+        <div class="order-total-row">
+          <span>Estimated order total</span>
+          <strong id="order-estimated-total">—</strong>
+        </div>
+        <p class="order-hint">The final charge is calculated securely by Followbulk using the current service price and your wallet balance.</p>
+        <button class="btn" id="place-order-button" type="submit" disabled>Place order</button>
+      </form>
+      <p id="order-message" class="message" role="status" aria-live="polite">Choose a service and log in to place an order.</p>
+    </div>
+  </section>
+
+  <section class="section dashboard customer-view" id="dashboard">
+    <div class="section-heading">
+      <div>
+        <div class="eyebrow">CUSTOMER AREA</div>
+        <h2>Your dashboard</h2>
+        <p>Your orders, spending, wallet balance and account activity at a glance.</p>
+      </div>
+      <span id="auth-status" class="status">Sign in to view your account</span>
+    </div>
+    <div class="customer-stats-grid">
+      <article class="stat-card stat-welcome"><span>WELCOME BACK</span><strong id="customer-name">Your account</strong><small id="customer-email">Sign in to see your account details</small></article>
+      <article class="stat-card"><span>YOUR ORDERS</span><strong id="customer-order-count">—</strong><small>Total orders placed</small></article>
+      <article class="stat-card"><span>COMPLETED</span><strong id="customer-completed-count">—</strong><small>Successfully completed</small></article>
+      <article class="stat-card"><span>TOTAL SPENT</span><strong id="customer-total-spend">₹—</strong><small>Non-refunded order charges</small></article>
+      <article class="stat-card stat-balance"><span>AVAILABLE BALANCE</span><strong id="customer-dashboard-balance">₹—</strong><small>Current wallet balance</small></article>
+      <article class="stat-card"><span>FOLLOWBULK ORDERS</span><strong id="customer-global-orders">—</strong><small>Total orders received across the platform</small></article>
+      <article class="stat-card"><span>PENDING TOP-UPS</span><strong id="customer-pending-topups">₹—</strong><small>Awaiting manual review</small></article>
+    </div>
+    <div class="quick-actions">
+      <button class="btn" type="button" data-view="services">Browse services</button>
+      <button class="btn btn-light" type="button" data-view="wallet">Add funds</button>
+      <button class="btn btn-light" type="button" data-view="order">New order</button>
+    </div>
+    <div class="dash-grid">
+      <article class="dash-card">
+        <div class="eyebrow">ACCOUNT</div>
+        <h3>Welcome to Followbulk</h3>
+        <p>Sign in to manage your account and view your recent payment requests.</p>
+        <div class="account-note" id="account-info">Your account activity will appear here after login.</div>
+      </article>
+      <article class="dash-card" id="wallet-panel">
+        <div class="eyebrow">WALLET</div>
+        <h3>UPI wallet top-up</h3>
+        <p>Pay directly using the QR below, then submit your UPI reference. Your balance is credited only after admin verification.</p>
+        <div class="upi-payment-box">
+          <img src="upi-qr.png" alt="Followbulk UPI payment QR for Najeeb Jalal" class="upi-qr-image">
+          <div class="upi-payment-details"><strong>UPI ID</strong><code>najeebjalal2802-1@okaxis</code><span>Pay using any UPI app. Enter the exact amount in the form below.</span></div>
+        </div>
+        <ol class="topup-steps"><li>Scan the QR using your UPI app.</li><li>Pay the amount you want to add to your Followbulk wallet.</li><li>Copy the UPI UTR / transaction reference from your payment app.</li><li>Enter the amount and reference below, then submit your request.</li><li>Wait for admin verification. A submitted request is not a wallet credit.</li></ol>
+        <form id="topup-form">
+          <label>Amount (₹)<input type="number" min="1" step="1" id="topup-amount" required placeholder="Enter amount"></label>
+          <label>UPI UTR / Reference<input id="topup-utr" required maxlength="100" placeholder="Enter payment reference"></label>
+          <button class="btn" type="submit">Submit top-up request</button>
+        </form>
+        <p id="topup-message" class="message"></p>
+      </article>
+      <article class="dash-card">
+        <div class="eyebrow">ACTIVITY</div>
+        <h3>Recent top-up requests</h3>
+        <div id="wallet-requests" class="empty">Sign in to view requests.</div>
+      </article>
+      <article class="dash-card">
+        <div class="eyebrow">WALLET BALANCE</div>
+        <h3 id="customer-balance">₹—</h3>
+        <p>Available balance recorded in your wallet ledger.</p>
+        <div id="customer-balance-message" class="account-note">Sign in to view your balance.</div>
+      </article>
+    </div>
+    <article class="dash-card customer-orders-card">
+      <div class="section-heading customer-orders-heading"><div><div class="eyebrow">ORDER ACTIVITY</div><h3>Order history</h3><p>Track the latest status of your orders. Showing up to 50 recent orders.</p></div><button class="btn btn-light btn-small" type="button" id="refresh-customer-orders">Refresh</button></div>
+      <div class="customer-order-toolbar">
+        <label for="customer-order-status-filter">Filter by status</label>
+        <select id="customer-order-status-filter">
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="processing">Processing</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="partial">Partial</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="failed">Failed</option>
+        </select>
+      </div>
+      <div id="customer-orders" class="empty">Sign in to view your orders.</div>
+    </article>
+  </section>
+
+
+  <section class="section customer-view appearance-section" id="appearance">
+    <div class="section-heading"><div><div class="eyebrow">YOUR WORKSPACE</div><h2>Personalize your dashboard</h2><p>Choose the look you love. Your services, prices, wallet and orders stay exactly the same.</p></div></div>
+    <div class="theme-grid">
+      <button type="button" class="theme-card" data-theme-choice="ultimate" aria-pressed="true"><span class="theme-swatch swatch-ultimate"></span><strong>10 · Ultimate SMM</strong><small>Premium business workspace · Default</small><span class="theme-action">Use this theme</span></button>
+      <button type="button" class="theme-card" data-theme-choice="cyber" aria-pressed="false"><span class="theme-swatch swatch-cyber"></span><strong>4 · Cyber Premium</strong><small>Electric blue · Futuristic glow</small><span class="theme-action">Use this theme</span></button>
+      <button type="button" class="theme-card" data-theme-choice="gaming" aria-pressed="false"><span class="theme-swatch swatch-gaming"></span><strong>7 · Gaming Dynamic</strong><small>Bold black · Red energy</small><span class="theme-action">Use this theme</span></button>
+      <button type="button" class="theme-card" data-theme-choice="elite" aria-pressed="false"><span class="theme-swatch swatch-elite"></span><strong>8 · Elite SMM</strong><small>Luxury violet · Blue glass</small><span class="theme-action">Use this theme</span></button>
+    </div>
+    <p class="theme-saved" id="theme-saved" role="status">Your theme is saved on this device.</p>
+  </section>
+
+  <section class="section how customer-view" id="how">
+    <div class="eyebrow">HOW IT WORKS</div>
+    <h2>Simple steps. Clear updates.</h2>
+    <div class="steps">
+      <article><b>01</b><h3>Create an account</h3><p>Register to access your Followbulk dashboard.</p></article>
+      <article><b>02</b><h3>Explore services</h3><p>Search, filter and review available services and their pricing.</p></article>
+      <article><b>03</b><h3>Track requests</h3><p>Check your account activity and request updates.</p></article>
+    </div>
+  </section>
+  <section class="section support-section customer-view" id="support">
+    <div class="eyebrow">FOLLOWBULK HELP CENTRE</div>
+    <h2>How can we help?</h2>
+    <p class="support-intro">Use this guide to solve common questions and prepare the details needed when contacting Followbulk support.</p>
+    <div class="support-guide-grid">
+      <article class="support-guide-card"><span class="support-step">01</span><h3>Adding money to your wallet</h3><ol><li>Open Dashboard → Add funds.</li><li>Scan the Followbulk UPI QR and pay.</li><li>Enter the paid amount and exact UTR/reference.</li><li>Submit the request and wait for admin verification.</li></ol><p>Do not submit a second request for the same payment. Keep your UPI receipt until approval.</p></article>
+      <article class="support-guide-card"><span class="support-step">02</span><h3>Placing an order</h3><ol><li>Choose the correct platform and service.</li><li>Read the service price and quantity limits.</li><li>Paste the matching public profile, post, video or channel URL.</li><li>Enter a quantity within the displayed limits.</li></ol><p>Check the target link carefully before submitting. Do not share account passwords or OTPs.</p></article>
+      <article class="support-guide-card"><span class="support-step">03</span><h3>Checking an order</h3><p>Open your Dashboard and review Recent orders. Keep your Followbulk order ID, service name and target URL ready if an order needs attention.</p></article>
+      <article class="support-guide-card"><span class="support-step">04</span><h3>Payment or order problem</h3><p>For a wallet request, keep the payment receipt, amount, date/time and UTR. For an order, keep the order ID and target link. Never send your password, card PIN, UPI PIN or OTP.</p></article>
+    </div>
+    <div class="support-note"><strong>Important:</strong> Wallet top-ups are manually checked. Entering a UTR does not automatically prove payment or credit your wallet. For help with wallet requests or orders, contact Followbulk support at <a href="mailto:followbulk2026@gmail.com">followbulk2026@gmail.com</a>. Never share your password, UPI PIN or OTP.</div>
+  </section>
+</main>
+
+<footer>
+  <a class="brand" href="#"><span class="brand-mark">F</span>Follow<span>bulk</span></a>
+  <small>© 2026 Followbulk. Use services responsibly and follow each platform's terms.</small>
+</footer>
+
+<dialog id="auth-dialog">
+  <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+  <div class="eyebrow">WELCOME TO FOLLOWBULK</div>
+  <h2 id="auth-title">Login</h2>
+  <form id="auth-form">
+    <label id="name-wrap" class="hidden">Full name<input id="full-name" autocomplete="name"></label>
+    <label>Email<input id="email" type="email" autocomplete="email" required></label>
+    <label>Password<input id="password" type="password" minlength="6" autocomplete="current-password" required></label>
+    <button class="btn full" id="auth-submit" type="submit">Login</button>
+    <p id="auth-message" class="message"></p>
+  </form>
+  <button class="text-button" id="auth-switch">New here? Create an account</button>
+</dialog>
+
+<div id="toast" role="status" class="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
