@@ -20,6 +20,9 @@ let selectedPricingService = null;
 let pendingOrderIdempotencyKey = null;
 let authMode = "login";
 let customerOrderRows = [];
+let customerOrderStatusTimer = null;
+let customerOrderStatusRefreshBusy = false;
+let lastCustomerOrderStatusRefreshAt = 0;
 
 let defaultMarkup = 30;
 let categoryMarkups = {};
@@ -207,13 +210,25 @@ function renderCustomerOrderHistory() {
   }).join("");
 }
 
-async function refreshCustomerOrderStatuses() {
+const CUSTOMER_ORDER_AUTO_REFRESH_MS = 5 * 60 * 1000;
+
+async function refreshCustomerOrderStatuses(options = {}) {
+  const automatic = options.automatic === true;
   const button = $("refresh-customer-orders");
-  if (!button || !currentUser) return;
+  if (!button || !currentUser || customerOrderStatusRefreshBusy) return;
+
+  // Automatic checks run at most once every five minutes and only while visible.
+  if (automatic && (
+    document.visibilityState !== "visible" ||
+    Date.now() - lastCustomerOrderStatusRefreshAt < CUSTOMER_ORDER_AUTO_REFRESH_MS - 5000
+  )) return;
+
+  customerOrderStatusRefreshBusy = true;
+  lastCustomerOrderStatusRefreshAt = Date.now();
 
   const originalLabel = button.textContent;
   button.disabled = true;
-  button.textContent = "Refreshing...";
+  if (!automatic) button.textContent = "Refreshing...";
 
   try {
     const { data: sessionData, error: sessionError } = await client.auth.getSession();
@@ -225,18 +240,18 @@ async function refreshCustomerOrderStatuses() {
     }
 
     // Refresh only active provider orders belonging to this signed-in customer.
-    // Limit each click to 10 provider calls to avoid excessive API requests.
+    // Automatic checks are limited to five orders per cycle; manual refresh allows ten.
     const activeOrders = customerOrderRows
       .filter(order => {
         const status = String(order.status || "").toLowerCase();
         return Boolean(order.provider_order_id) &&
           ["pending", "processing", "in_progress"].includes(status);
       })
-      .slice(0, 10);
+      .slice(0, automatic ? 5 : 10);
 
     if (!activeOrders.length) {
       await loadCustomerDashboardStats();
-      button.textContent = "No active orders";
+      if (!automatic) button.textContent = "No active orders";
       return;
     }
 
@@ -267,19 +282,43 @@ async function refreshCustomerOrderStatuses() {
     }
 
     await loadCustomerDashboardStats();
-    button.textContent = failed
-      ? `Updated ${refreshed}; ${failed} failed`
-      : `Updated ${refreshed}`;
+
+    if (!automatic) {
+      button.textContent = failed
+        ? `Updated ${refreshed}; ${failed} failed`
+        : `Updated ${refreshed}`;
+    } else if (failed) {
+      console.warn(`Automatic order status refresh: ${refreshed} updated, ${failed} failed.`);
+    }
   } catch (error) {
     console.error("Customer order status refresh error:", error);
-    button.textContent = "Refresh failed";
+    if (!automatic) button.textContent = "Refresh failed";
   } finally {
+    customerOrderStatusRefreshBusy = false;
     button.disabled = false;
-    window.setTimeout(() => {
-      if (button.isConnected) button.textContent = originalLabel;
-    }, 5000);
+    if (!automatic) {
+      window.setTimeout(() => {
+        if (button.isConnected) button.textContent = originalLabel;
+      }, 5000);
+    }
   }
 }
+
+function configureCustomerOrderAutoRefresh() {
+  if (customerOrderStatusTimer) {
+    window.clearInterval(customerOrderStatusTimer);
+    customerOrderStatusTimer = null;
+  }
+
+  if (!currentUser || !$("customer-orders")) return;
+
+  customerOrderStatusTimer = window.setInterval(() => {
+    if (document.visibilityState === "visible") {
+      void refreshCustomerOrderStatuses({ automatic: true });
+    }
+  }, CUSTOMER_ORDER_AUTO_REFRESH_MS);
+}
+
 
 async function loadCustomerDashboardStats() {
   if (!currentUser || !$('customer-order-count')) return;
@@ -494,6 +533,7 @@ async function refreshSession() {
     showAdminView("overview", false);
     await loadConfiguredQr();
   }
+  configureCustomerOrderAutoRefresh();
 }
 
 /* SERVICES */
@@ -2121,6 +2161,15 @@ function setupEvents() {
     if (!viewLink || !document.body.classList.contains("admin-page")) return;
     event.preventDefault();
     showAdminView(viewLink.dataset.adminView);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (
+      document.visibilityState === "visible" &&
+      currentUser &&
+      Date.now() - lastCustomerOrderStatusRefreshAt >= CUSTOMER_ORDER_AUTO_REFRESH_MS
+    ) {
+      void refreshCustomerOrderStatuses({ automatic: true });
+    }
   });
   client.auth.onAuthStateChange(() => { setTimeout(() => refreshSession(), 0); });
 }
