@@ -1024,11 +1024,14 @@ async function loadWalletBalance() {
 
     if (error) throw error;
 
-    $("customer-balance").textContent = formatRupees(data);
+    const formattedBalance = formatRupees(data);
+    $("customer-balance").textContent = formattedBalance;
+    $("customer-dashboard-balance").textContent = formattedBalance;
     $("customer-balance-message").textContent = "Balance from your wallet ledger.";
 
   } catch (error) {
     $("customer-balance").textContent = "Unavailable";
+    $("customer-dashboard-balance").textContent = "Unavailable";
     $("customer-balance-message").textContent = "Balance could not be loaded.";
 
     console.error("Wallet balance error:", error);
