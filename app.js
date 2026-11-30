@@ -722,9 +722,17 @@ function updateOrderFormAvailability() {
   urlInput.disabled = !currentUser;
   quantityInput.disabled = !canOrder;
 
+  urlInput.placeholder = selectedService
+    ? "Paste the link to your target post, profile or video"
+    : "Choose a service first";
+  quantityInput.placeholder = selectedService
+    ? `Enter quantity (${selectedService.min_quantity}–${selectedService.max_quantity})`
+    : "Choose a service first";
+  quantityInput.setAttribute("aria-invalid", quantityIssue ? "true" : "false");
+
   const message = $("order-message");
   if (quantityIssue) {
-    setMessage("order-message", quantityIssue);
+    setMessage("order-message", quantityIssue, "warning");
   } else if (message && /^(Enter a whole-number quantity|Minimum quantity for this service|Maximum quantity for this service|This service has invalid quantity limits)/.test(message.textContent.trim())) {
     setMessage("order-message", currentUser
       ? "Quantity is valid. Enter your target URL and continue."
@@ -1888,6 +1896,8 @@ function setupEvents() {
       selectedService = null;
       $("selected-service-name").value = "";
       $("selected-service-rate").textContent = "—";
+      $("order-target-url").value = "";
+      $("order-quantity").value = "";
       $("selected-service-min").textContent = "—";
       $("selected-service-max").textContent = "—";
       updateOrderEstimate();
