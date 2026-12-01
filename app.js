@@ -1987,7 +1987,7 @@ function renderAdminOrders() {
       <div class="admin-list-row">
         <div>
           <strong>${escapeHTML(order.service_name || "Service")}</strong>
-          ${providerReview ? '<small class="warning">Provider reference missing. Check the GCSMM dashboard before attempting a resubmission or refund.</small>' : ""}
+          ${providerReview ? '<small class="warning">Provider reference missing. Check the GCSMM dashboard before attempting a resubmission or refund.</small><button class="btn btn-small attach-provider-id" type="button" data-id="' + escapeHTML(order.id) + '">Attach verified GCSMM ID</button>' : ""}
           <small>Customer: ${escapeHTML(profile.full_name || profile.email || "Unknown")}</small>
           <small>Email: ${escapeHTML(profile.email || "Unavailable")}</small>
           <small>Order: ${escapeHTML(order.id || "—")}</small>
@@ -2003,6 +2003,83 @@ function renderAdminOrders() {
       </div>
     `;
   }).join("");
+}
+
+async function attachVerifiedProviderOrderId(orderId) {
+  if (!currentUser || !isAdmin) return;
+
+  const order = adminOrderRows.find(item => String(item.id) === String(orderId));
+  if (!order || !orderNeedsProviderReview(order)) {
+    showToast("This order is no longer awaiting provider review. Refresh the order list.");
+    return;
+  }
+
+  const providerOrderId = String(prompt(
+    "Enter the GCSMM order ID you found in the provider dashboard.\n\nFirst confirm that the service, target link and quantity match this Followbulk order."
+  ) || "").trim();
+
+  if (!providerOrderId) return;
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(providerOrderId)) {
+    setMessage("admin-message", "That provider ID has an invalid format. No changes were made.");
+    return;
+  }
+
+  try {
+    const { data: duplicateRows, error: duplicateError } = await client
+      .from("orders")
+      .select("id")
+      .eq("provider_order_id", providerOrderId)
+      .neq("id", order.id)
+      .limit(1);
+
+    if (duplicateError) throw duplicateError;
+    if (duplicateRows?.length) {
+      setMessage("admin-message", "That GCSMM order ID is already linked to a different Followbulk order. No changes were made.");
+      return;
+    }
+
+    const customerLabel = order._profile?.full_name || order._profile?.email || "customer";
+    const confirmed = confirm(
+      "Attach this verified GCSMM reference?\n\n" +
+      "Followbulk order: " + order.id + "\n" +
+      "Customer: " + customerLabel + "\n" +
+      "Service: " + (order.service_name || "Service") + "\n" +
+      "Quantity: " + order.quantity + "\n" +
+      "GCSMM order ID: " + providerOrderId + "\n\n" +
+      "Only the missing provider reference and updated timestamp will be saved. The wallet balance, charge and order status will not be changed."
+    );
+
+    if (!confirmed) return;
+
+    setMessage("admin-message", "Saving verified GCSMM reference...");
+
+    const { data: updated, error: updateError } = await client
+      .from("orders")
+      .update({
+        provider_order_id: providerOrderId,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", order.id)
+      .is("provider_order_id", null)
+      .in("status", ["pending", "processing", "in_progress"])
+      .select("id,provider_order_id")
+      .maybeSingle();
+
+    if (updateError) throw updateError;
+
+    if (!updated || updated.provider_order_id !== providerOrderId) {
+      setMessage("admin-message", "No reference was changed. This order may already have been updated. Refresh the order list and check its current state.");
+      await loadAdminOrders();
+      return;
+    }
+
+    setMessage("admin-message", "Verified GCSMM reference attached. No wallet or order charge was changed.", "success");
+    showToast("Provider reference saved.");
+    await loadAdminOrders();
+  } catch (error) {
+    console.error("Provider reference reconciliation failed:", error);
+    setMessage("admin-message", "Could not attach provider reference: " + (error.message || "Unknown error"));
+  }
 }
 
 async function loadAdminOrders() {
@@ -2666,6 +2743,10 @@ function setupEvents() {
   on("admin-refresh-orders", "click", loadAdminOrders);
   on("admin-order-search", "input", renderAdminOrders);
   on("admin-order-status-filter", "change", renderAdminOrders);
+  on("admin-order-list", "click", event => {
+    const button = event.target.closest(".attach-provider-id");
+    if (button) void attachVerifiedProviderOrderId(button.dataset.id);
+  });
   on("admin-wallet-list", "click", event => {
     const approve = event.target.closest(".approve-wallet");
     const reject = event.target.closest(".reject-wallet");
