@@ -717,7 +717,7 @@ body { background: #f6f7fb; }
 .admin-page .menu-panel a { color:#f3f6ff !important; }
 .admin-page .menu-panel a:hover,.admin-page .menu-panel a.is-active { background:#263b60 !important; }
 .admin-page [hidden] { display:none !important; }
-.admin-quick-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:22px 0 12px; }
+.admin-quick-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:22px 0 12px; }
 .admin-quick-link { display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:16px; border-radius:16px; text-align:left; cursor:pointer; }
 .admin-quick-link span { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:linear-gradient(130deg,#7657ff,#20b9ff); color:white; font-size:20px; font-weight:800; }
 .admin-quick-link strong { font-size:14px; }
