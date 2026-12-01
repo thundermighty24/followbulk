@@ -1471,7 +1471,7 @@ function renderAdminCustomers() {
         </details>
         <details class="admin-customer-history">
           <summary>View wallet transactions (${wallet.transactions.length})</summary>
-          ${transactions.length ? transactions.map(entry => {
+          ${!wallet.transactionsAvailable ? '<p class="admin-customer-empty">Wallet transaction history is unavailable. Check admin ledger access.</p>' : (transactions.length ? transactions.map(entry => {
             const type = String(entry.entry_type || "adjustment").toLowerCase();
             const rawAmount = Number(entry.amount) || 0;
             const signedAmount = type === "debit" ? -Math.abs(rawAmount) : (type === "adjustment" ? rawAmount : Math.abs(rawAmount));
@@ -1482,7 +1482,7 @@ function renderAdminCustomers() {
                 <div><strong>${amountLabel}</strong><small>${escapeHTML(entry.reference_id || "")}</small></div>
               </div>
             `;
-          }).join("") : '<p class="admin-customer-empty">No wallet ledger transactions found.</p>'}
+          }).join("") : '<p class="admin-customer-empty">No wallet ledger transactions found.</p>')}
         </details>
       </article>
     `;
@@ -1578,6 +1578,7 @@ async function loadAdminCustomers() {
         _wallet: {
           balance,
           transactions: ledgerMap.get(profile.id) || [],
+          transactionsAvailable: adminWalletDataAvailable,
           pendingTopupCount: requests.length,
           pendingTopupAmount: requests.reduce((sum, request) => sum + (Number(request.amount) || 0), 0)
         }
