@@ -738,6 +738,29 @@ body { background: #f6f7fb; }
   .admin-qr-preview { max-width:280px; margin:auto; }
 }
 
+/* Admin reporting and order search */
+.admin-page .admin-report-stats { margin-top:14px; }
+.admin-order-filters {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(180px,240px);
+  gap:8px 12px;
+  align-items:center;
+  margin:16px 0;
+  padding:16px;
+  border:1px solid rgba(160,184,225,.2);
+  border-radius:14px;
+  background:#0d1830;
+}
+.admin-order-filters label { font-size:12px; font-weight:700; }
+.admin-order-filters input,.admin-order-filters select {
+  width:100%; min-width:0; padding:11px 12px; border-radius:9px;
+}
+.admin-order-filters .admin-results-note { grid-column:1/-1; margin:2px 0 0; }
+@media(max-width:600px) {
+  .admin-order-filters { grid-template-columns:1fr; }
+  .admin-order-filters .admin-results-note { grid-column:auto; }
+}
+
 /* Admin pricing cascade controls */
 .admin-field-hint { color:#c5d2e8 !important; font-size:12px; margin:6px 0 14px; }
 .admin-page #pricing-category-platform,
