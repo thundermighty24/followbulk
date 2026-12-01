@@ -1456,8 +1456,8 @@ function renderAdminCustomers() {
           <div><strong>${escapeHTML(walletBalance)}</strong><small>Current wallet balance</small></div>
         </div>
         <div class="admin-customer-wallet-note">
-          Pending top-ups: <strong>${wallet.pendingTopupCount}</strong>
-          · Requested: <strong>${formatRupees(wallet.pendingTopupAmount)}</strong>
+          Pending top-ups: <strong>${wallet.topupsAvailable ? wallet.pendingTopupCount : "Unavailable"}</strong>
+          · Requested: <strong>${wallet.topupsAvailable ? formatRupees(wallet.pendingTopupAmount) : "Unavailable"}</strong>
         </div>
         <details class="admin-customer-history">
           <summary>View recent orders (${stats.orders.length})</summary>
@@ -1560,7 +1560,6 @@ async function loadAdminCustomers() {
         if (!Number.isFinite(parsed)) throw new Error("Wallet balance returned a non-numeric value.");
         balance = parsed;
       } catch (error) {
-        adminWalletDataAvailable = false;
         console.warn("Admin customer wallet balance unavailable:", profile.id, error);
       }
       const orders = orderMap.get(profile.id) || [];
