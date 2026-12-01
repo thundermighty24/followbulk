@@ -797,6 +797,32 @@ body { background: #f6f7fb; }
   .admin-customer-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
+/* Admin transactions and payment reconciliation */
+.admin-reconciliation-stats { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:16px 0 24px; }
+.admin-reconciliation-stats .dash-card { min-width:0; padding:16px; }
+.admin-reconciliation-stats .dash-card h3 { font-size:22px; margin:0 0 6px; }
+.admin-transaction-section { margin-top:24px; }
+.admin-transaction-section > .section-heading { margin-bottom:14px; }
+.admin-transaction-section h4 { margin:0 0 6px; font:700 16px Manrope,sans-serif; }
+.admin-transaction-section .section-heading p { font-size:12px; line-height:1.6; }
+.admin-transaction-filters { margin:12px 0; }
+.admin-finance-list { display:grid; gap:10px; }
+.admin-finance-row { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:15px; border:1px solid rgba(160,184,225,.2); border-radius:13px; background:#0d1830; color:#edf3ff; }
+.admin-finance-row-main { min-width:0; flex:1; }
+.admin-finance-row-main > strong { display:block; color:#f4f7ff; font-size:13px; overflow-wrap:anywhere; }
+.admin-finance-row-main small { display:block; margin-top:5px; color:#bdcbe2; font-size:11px; line-height:1.5; overflow-wrap:anywhere; }
+.admin-reconcile-badge { flex:0 0 auto; max-width:190px; padding:7px 10px; border-radius:999px; font-size:10px; font-weight:800; text-align:center; line-height:1.4; border:1px solid rgba(160,184,225,.24); color:#cbd7e9; background:#20304a; }
+.admin-reconcile-badge.matched { color:#9af0c1; border-color:rgba(76,210,145,.4); background:rgba(32,145,91,.16); }
+.admin-reconcile-badge.issue { color:#ffd18a; border-color:rgba(255,184,77,.45); background:rgba(145,91,18,.16); }
+.admin-reconcile-badge.pending { color:#b9d9ff; border-color:rgba(100,170,255,.35); background:rgba(40,100,170,.16); }
+.admin-reconcile-badge.rejected { color:#ffaaaa; border-color:rgba(240,100,100,.35); background:rgba(150,45,45,.14); }
+.admin-finance-amount { flex:0 0 auto; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+.admin-finance-amount.credit,.admin-finance-amount.refund { color:#9af0c1; }
+.admin-finance-amount.debit { color:#ffaaaa; }
+.admin-finance-amount.adjustment { color:#c6d4ee; }
+@media(max-width:900px) { .admin-reconciliation-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .admin-finance-row { flex-direction:column; } .admin-reconcile-badge { max-width:100%; } }
+
 /* Admin pricing cascade controls */
 .admin-field-hint { color:#c5d2e8 !important; font-size:12px; margin:6px 0 14px; }
 .admin-page #pricing-category-platform,
