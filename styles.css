@@ -780,6 +780,23 @@ body { background: #f6f7fb; }
 .admin-customer-empty { color:#bdcbe2; font-size:12px; }
 @media(max-width:760px) { .admin-customer-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-customer-heading { flex-direction:column; } }
 
+/* Customer wallet and transaction details in admin directory */
+.admin-customer-wallet-note {
+  margin:0 0 12px;
+  padding:11px 13px;
+  border:1px solid rgba(80,196,255,.18);
+  border-radius:10px;
+  background:rgba(33,117,174,.10);
+  color:#c7d7ed;
+  font-size:11px;
+}
+.admin-customer-wallet-note strong { color:#f4f7ff; }
+.admin-wallet-transaction > div:last-child strong { color:#9cecc2; }
+.admin-customer-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media(max-width:760px) {
+  .admin-customer-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
 /* Admin pricing cascade controls */
 .admin-field-hint { color:#c5d2e8 !important; font-size:12px; margin:6px 0 14px; }
 .admin-page #pricing-category-platform,
