@@ -20,6 +20,7 @@
     <a href="#admin-qr-panel" data-admin-view="qr">UPI QR settings</a>
     <a href="#admin-customer-panel" data-admin-view="customers">Customers</a>
     <a href="#admin-order-panel" data-admin-view="orders">Recent orders</a>
+    <a href="#admin-transactions-panel" data-admin-view="transactions">Transactions & reconciliation</a>
     <a href="customer.html">Customer site</a>
     <a href="index.html">Home</a>
   </nav>
@@ -89,6 +90,7 @@
       <button class="admin-quick-link" type="button" data-admin-view="qr"><span>▦</span><strong>UPI QR</strong><small>Change payment QR</small></button>
       <button class="admin-quick-link" type="button" data-admin-view="customers"><span>♙</span><strong>Customers</strong><small>Account directory</small></button>
       <button class="admin-quick-link" type="button" data-admin-view="orders"><span>☷</span><strong>Orders</strong><small>Order monitoring</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="transactions"><span>⇄</span><strong>Transactions</strong><small>Payment reconciliation</small></button>
     </div>
     <p class="admin-view-hint" id="admin-view-hint">Choose a workspace above. Only the selected workspace will be shown.</p>
 
@@ -250,6 +252,62 @@
         <button class="btn btn-light btn-small" id="admin-refresh-wallet">Refresh</button>
       </div>
       <div id="admin-wallet-list" class="empty">Loading wallet requests...</div>
+    </article>
+
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-transactions-panel" data-admin-panel="transactions" hidden>
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">FINANCE CONTROL</div>
+          <h3>Transactions & payment reconciliation</h3>
+          <p>Compare submitted top-up requests with wallet ledger credits. This workspace does not change balances.</p>
+        </div>
+        <button class="btn btn-light btn-small" id="admin-refresh-transactions">Refresh</button>
+      </div>
+      <div class="dash-grid admin-reconciliation-stats">
+        <article class="dash-card"><div class="eyebrow">LEDGER ENTRIES</div><h3 id="admin-ledger-count">—</h3><p>Recorded wallet movements</p></article>
+        <article class="dash-card"><div class="eyebrow">MATCHED TOP-UPS</div><h3 id="admin-reconciled-count">—</h3><p>Approved requests with matching credits</p></article>
+        <article class="dash-card"><div class="eyebrow">PENDING REVIEW</div><h3 id="admin-reconcile-pending">—</h3><p>Requests awaiting bank verification</p></article>
+        <article class="dash-card"><div class="eyebrow">NEEDS ATTENTION</div><h3 id="admin-reconcile-issues">—</h3><p>Approved requests without a matching credit</p></article>
+      </div>
+      <div class="admin-transaction-section">
+        <div class="section-heading">
+          <div><h4>Top-up reconciliation</h4><p>Approved top-ups should have one corresponding wallet-ledger credit for the same customer and amount.</p></div>
+        </div>
+        <div class="admin-order-filters admin-transaction-filters">
+          <label for="admin-reconcile-search">Search requests</label>
+          <input id="admin-reconcile-search" type="search" placeholder="Customer, email, UTR or request ID">
+          <label for="admin-reconcile-status">Reconciliation status</label>
+          <select id="admin-reconcile-status">
+            <option value="all">All requests</option>
+            <option value="matched">Matched credit</option>
+            <option value="pending">Awaiting review</option>
+            <option value="issue">Needs attention</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <p id="admin-reconcile-result-count" class="admin-results-note">Loading top-up requests…</p>
+        </div>
+        <div id="admin-reconcile-list" class="empty">Loading top-up reconciliation...</div>
+      </div>
+      <div class="admin-transaction-section">
+        <div class="section-heading">
+          <div><h4>Wallet ledger</h4><p>Credits, debits, refunds and adjustments recorded by Followbulk.</p></div>
+        </div>
+        <div class="admin-order-filters admin-transaction-filters">
+          <label for="admin-ledger-search">Search transactions</label>
+          <input id="admin-ledger-search" type="search" placeholder="Customer, email, description or reference">
+          <label for="admin-ledger-type">Transaction type</label>
+          <select id="admin-ledger-type">
+            <option value="all">All transaction types</option>
+            <option value="credit">Credits</option>
+            <option value="debit">Debits</option>
+            <option value="refund">Refunds</option>
+            <option value="adjustment">Adjustments</option>
+          </select>
+          <p id="admin-ledger-result-count" class="admin-results-note">Loading wallet ledger…</p>
+        </div>
+        <div id="admin-ledger-list" class="empty">Loading wallet ledger...</div>
+      </div>
+      <p id="admin-transaction-message" class="message"></p>
     </article>
 
     <article class="dash-card admin-panel admin-workspace-panel" id="admin-customer-panel" data-admin-panel="customers" hidden>
