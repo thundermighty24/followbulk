@@ -254,8 +254,13 @@
 
     <article class="dash-card admin-panel admin-workspace-panel" id="admin-customer-panel" data-admin-panel="customers" hidden>
       <div class="section-heading">
-        <div><div class="eyebrow">CUSTOMER DIRECTORY</div><h3>Customers</h3></div>
+        <div><div class="eyebrow">CUSTOMER DIRECTORY</div><h3>Customer management</h3><p>Review account activity and order history.</p></div>
         <button class="btn btn-light btn-small" id="admin-refresh-customers">Refresh</button>
+      </div>
+      <div class="admin-order-filters">
+        <label for="admin-customer-search">Search customers</label>
+        <input id="admin-customer-search" type="search" placeholder="Name, email or customer ID">
+        <p id="admin-customer-result-count" class="admin-results-note">Loading customer records…</p>
       </div>
       <div id="admin-customer-list" class="empty">Loading customers...</div>
     </article>
