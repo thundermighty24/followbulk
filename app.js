@@ -22,6 +22,7 @@ let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
 let adminCustomerRows = [];
+let adminWalletDataAvailable = true;
 let customerOrderStatusTimer = null;
 let customerOrderStatusRefreshBusy = false;
 let lastCustomerOrderStatusRefreshAt = 0;
@@ -1432,7 +1433,10 @@ function renderAdminCustomers() {
   holder.className = "admin-customer-directory";
   holder.innerHTML = filtered.map(profile => {
     const stats = profile._stats || { total: 0, completed: 0, pending: 0, failed: 0, spend: 0, orders: [] };
+    const wallet = profile._wallet || { balance: null, transactions: [], pendingTopupCount: 0, pendingTopupAmount: 0 };
     const recentOrders = stats.orders.slice(0, 5);
+    const transactions = wallet.transactions.slice(0, 10);
+    const walletBalance = wallet.balance === null ? "Unavailable" : formatRupees(wallet.balance);
     return `
       <article class="admin-customer-card">
         <div class="admin-customer-heading">
@@ -1448,8 +1452,13 @@ function renderAdminCustomers() {
           <div><strong>${stats.total}</strong><small>Total orders</small></div>
           <div><strong>${stats.completed}</strong><small>Completed</small></div>
           <div><strong>${stats.pending}</strong><small>Active / pending</small></div>
-          <div><strong>${stats.failed}</strong><small>Failed / cancelled</small></div>
+          <div><strong>${stats.failed}</strong><small>Failed / cancelled / partial</small></div>
           <div><strong>${formatRupees(stats.spend)}</strong><small>Recorded order spend</small></div>
+          <div><strong>${escapeHTML(walletBalance)}</strong><small>Current wallet balance</small></div>
+        </div>
+        <div class="admin-customer-wallet-note">
+          Pending top-ups: <strong>${wallet.pendingTopupCount}</strong>
+          · Requested: <strong>${formatRupees(wallet.pendingTopupAmount)}</strong>
         </div>
         <details class="admin-customer-history">
           <summary>View recent orders (${stats.orders.length})</summary>
@@ -1460,6 +1469,21 @@ function renderAdminCustomers() {
             </div>
           `).join("") : '<p class="admin-customer-empty">No orders placed yet.</p>'}
         </details>
+        <details class="admin-customer-history">
+          <summary>View wallet transactions (${wallet.transactions.length})</summary>
+          ${transactions.length ? transactions.map(entry => {
+            const type = String(entry.entry_type || "adjustment").toLowerCase();
+            const rawAmount = Number(entry.amount) || 0;
+            const signedAmount = type === "debit" ? -Math.abs(rawAmount) : (type === "adjustment" ? rawAmount : Math.abs(rawAmount));
+            const amountLabel = (signedAmount < 0 ? "−" : "+") + formatRupees(Math.abs(signedAmount));
+            return `
+              <div class="admin-customer-order admin-wallet-transaction">
+                <div><strong>${escapeHTML(entry.description || (type.charAt(0).toUpperCase() + type.slice(1)))}</strong><small>${formatDate(entry.created_at)} · ${escapeHTML(type)}${entry.reference_type ? " · " + escapeHTML(entry.reference_type) : ""}</small></div>
+                <div><strong>${amountLabel}</strong><small>${escapeHTML(entry.reference_id || "")}</small></div>
+              </div>
+            `;
+          }).join("") : '<p class="admin-customer-empty">No wallet ledger transactions found.</p>'}
+        </details>
       </article>
     `;
   }).join("");
@@ -1469,7 +1493,7 @@ async function loadAdminCustomers() {
   if (!isAdmin) return;
   const holder = $("admin-customer-list");
   if (!holder) return;
-  holder.textContent = "Loading customer activity...";
+  holder.textContent = "Loading customer activity and wallet data...";
   try {
     const [profileResult, orderResult] = await Promise.all([
       client.from("profiles").select("id,email,full_name,role,created_at").eq("role", "customer").order("created_at", { ascending: false }).limit(500),
@@ -1477,14 +1501,70 @@ async function loadAdminCustomers() {
     ]);
     if (profileResult.error) throw profileResult.error;
     if (orderResult.error) throw orderResult.error;
+    const profiles = profileResult.data || [];
+    const ids = profiles.map(profile => profile.id);
     const orderMap = new Map();
     (orderResult.data || []).forEach(order => {
       if (!orderMap.has(order.user_id)) orderMap.set(order.user_id, []);
       orderMap.get(order.user_id).push(order);
     });
-    adminCustomerRows = (profileResult.data || []).map(profile => {
+
+    let ledgerRows = [];
+    let pendingTopups = [];
+    adminWalletDataAvailable = true;
+    if (ids.length) {
+      const [ledgerResult, topupResult] = await Promise.all([
+        client.from("wallet_ledger")
+          .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
+          .in("user_id", ids)
+          .order("created_at", { ascending: false })
+          .limit(1000),
+        client.from("wallet_requests")
+          .select("id,user_id,amount,status,created_at")
+          .in("user_id", ids)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(500)
+      ]);
+      if (ledgerResult.error) {
+        adminWalletDataAvailable = false;
+        console.warn("Admin wallet ledger history unavailable:", ledgerResult.error);
+      } else {
+        ledgerRows = ledgerResult.data || [];
+      }
+      if (topupResult.error) {
+        console.warn("Pending top-up summary unavailable:", topupResult.error);
+      } else {
+        pendingTopups = topupResult.data || [];
+      }
+    }
+
+    const ledgerMap = new Map();
+    ledgerRows.forEach(entry => {
+      if (!ledgerMap.has(entry.user_id)) ledgerMap.set(entry.user_id, []);
+      ledgerMap.get(entry.user_id).push(entry);
+    });
+    const topupMap = new Map();
+    pendingTopups.forEach(request => {
+      if (!topupMap.has(request.user_id)) topupMap.set(request.user_id, []);
+      topupMap.get(request.user_id).push(request);
+    });
+
+    const enrichedProfiles = await Promise.all(profiles.map(async profile => {
+      let balance = null;
+      try {
+        const result = await client.rpc("wallet_balance", { p_user_id: profile.id });
+        if (result.error) throw result.error;
+        const parsed = Number(result.data);
+        if (!Number.isFinite(parsed)) throw new Error("Wallet balance returned a non-numeric value.");
+        balance = parsed;
+      } catch (error) {
+        adminWalletDataAvailable = false;
+        console.warn("Admin customer wallet balance unavailable:", profile.id, error);
+      }
       const orders = orderMap.get(profile.id) || [];
       const statuses = orders.map(order => String(order.status || "pending").toLowerCase());
+      const requests = topupMap.get(profile.id) || [];
       return {
         ...profile,
         _stats: {
@@ -1494,9 +1574,16 @@ async function loadAdminCustomers() {
           failed: statuses.filter(status => ["failed", "cancelled", "partial"].includes(status)).length,
           spend: orders.reduce((sum, order) => sum + (Number(order.charge) || 0), 0),
           orders
+        },
+        _wallet: {
+          balance,
+          transactions: ledgerMap.get(profile.id) || [],
+          pendingTopupCount: requests.length,
+          pendingTopupAmount: requests.reduce((sum, request) => sum + (Number(request.amount) || 0), 0)
         }
       };
-    });
+    }));
+    adminCustomerRows = enrichedProfiles;
     renderAdminCustomers();
   } catch (error) {
     holder.textContent = "Unable to load customer activity: " + error.message;
