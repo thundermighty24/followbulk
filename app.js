@@ -514,13 +514,30 @@ async function refreshSession() {
   if ($("dashboard")) {
     const hero = document.querySelector('.customer-page .hero');
     if (hero) hero.classList.toggle('hidden', !!currentUser);
-    if (currentUser) {
+    if (currentUser && isAdmin) {
+      showCustomerView('dashboard', false);
+      setText("wallet-requests", "Administrator session detected. Sign in with a customer account to view customer wallet requests.");
+      setText("customer-balance", "Admin session");
+      setText("customer-dashboard-balance", "—");
+      setText("customer-balance-message", "Customer wallet details are hidden while an administrator is signed in.");
+      setText("customer-name", "Administrator account");
+      setText("customer-email", "Sign out and use your separate customer account to view customer activity.");
+      setText("customer-order-count", "—");
+      setText("customer-completed-count", "—");
+      setText("customer-total-spend", "—");
+      setText("customer-global-orders", "—");
+      setText("customer-pending-topups", "—");
+      setText("customer-orders", "Customer order history is not shown in an administrator session.");
+      setMessage("topup-message", "Use a customer account to submit top-ups.");
+      setMessage("order-message", "Use a customer account to place orders.");
+    } else if (currentUser) {
       showCustomerView('dashboard', false);
       await Promise.all([loadWalletRequests(), loadWalletBalance(), loadCustomerDashboardStats()]);
       if (services.length) await loadCustomerPrices();
     } else {
       setText("wallet-requests", "Sign in to view requests.");
       setText("customer-balance", "₹—");
+      setText("customer-dashboard-balance", "₹—");
       setText("customer-balance-message", "Sign in to view your balance.");
       setText("customer-name", "Your account");
       setText("customer-email", "Sign in to see your account details");
