@@ -70,6 +70,19 @@
       </article>
     </div>
 
+    <div class="dash-grid admin-stats admin-report-stats">
+      <article class="dash-card">
+        <div class="eyebrow">RECENT ORDER SALES</div>
+        <h3 id="admin-recent-sales">₹—</h3>
+        <p>Sum of the latest 100 recorded orders</p>
+      </article>
+      <article class="dash-card">
+        <div class="eyebrow">COMPLETED ORDERS</div>
+        <h3 id="admin-recent-completed">—</h3>
+        <p>Completed within the latest 100 orders</p>
+      </article>
+    </div>
+
     <div class="admin-quick-nav" aria-label="Admin quick access">
       <button class="admin-quick-link" type="button" data-admin-view="pricing"><span>₹</span><strong>Pricing</strong><small>Markup controls</small></button>
       <button class="admin-quick-link" type="button" data-admin-view="wallet"><span>↗</span><strong>Wallet</strong><small>Review top-ups</small></button>
@@ -249,8 +262,24 @@
 
     <article class="dash-card admin-panel admin-workspace-panel" id="admin-order-panel" data-admin-panel="orders" hidden>
       <div class="section-heading">
-        <div><div class="eyebrow">ORDER MONITORING</div><h3>Recent orders</h3></div>
+        <div><div class="eyebrow">ORDER MONITORING</div><h3>Recent orders</h3><p>Search and filter the latest 100 recorded orders.</p></div>
         <button class="btn btn-light btn-small" id="admin-refresh-orders">Refresh</button>
+      </div>
+      <div class="admin-order-filters">
+        <label for="admin-order-search">Search orders</label>
+        <input id="admin-order-search" type="search" placeholder="Service, customer, email, provider ID or order ID">
+        <label for="admin-order-status-filter">Order status</label>
+        <select id="admin-order-status-filter">
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="processing">Processing</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="partial">Partial</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="failed">Failed</option>
+        </select>
+        <p id="admin-order-result-count" class="admin-results-note">Showing latest orders.</p>
       </div>
       <div id="admin-order-list" class="empty">Loading orders...</div>
     </article>
