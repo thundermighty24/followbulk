@@ -1425,10 +1425,18 @@ function getTopupReconciliation(request, ledgerRows) {
   let state = "pending";
   let label = "Awaiting review";
   let detail = "No wallet credit should be created until payment is independently verified.";
-  if (request.status === "rejected") {
+  if (request.status === "rejected" && matching.length === 0) {
     state = "rejected";
     label = "Rejected";
     detail = request.admin_note || "Request was rejected; no credit expected.";
+  } else if (request.status === "pending" && matching.length > 0) {
+    state = "issue";
+    label = "Credit before approval";
+    detail = "A wallet credit references this request while the request is still pending. Investigate before taking action.";
+  } else if (request.status === "rejected" && matching.length > 0) {
+    state = "issue";
+    label = "Credit on rejected request";
+    detail = "A wallet credit references a request marked rejected. Review the payment and ledger records.";
   } else if (request.status === "approved" && matching.length === 1 && matchingAmount.length === 1) {
     state = "matched";
     label = "Matched ledger credit";
