@@ -334,6 +334,7 @@
         <label for="admin-order-status-filter">Order status</label>
         <select id="admin-order-status-filter">
           <option value="all">All statuses</option>
+          <option value="needs_provider_review">Needs provider review</option>
           <option value="pending">Pending</option>
           <option value="processing">Processing</option>
           <option value="in_progress">In progress</option>
@@ -344,6 +345,7 @@
         </select>
         <p id="admin-order-result-count" class="admin-results-note">Showing latest orders.</p>
       </div>
+      <p id="admin-provider-review-alert" class="warning" hidden></p>
       <div id="admin-order-list" class="empty">Loading orders...</div>
     </article>
 
