@@ -22,7 +22,6 @@ let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
 let adminCustomerRows = [];
-let adminWalletDataAvailable = true;
 let customerOrderStatusTimer = null;
 let customerOrderStatusRefreshBusy = false;
 let lastCustomerOrderStatusRefreshAt = 0;
@@ -1511,7 +1510,8 @@ async function loadAdminCustomers() {
 
     let ledgerRows = [];
     let pendingTopups = [];
-    adminWalletDataAvailable = true;
+    let ledgerAvailable = true;
+    let topupsAvailable = true;
     if (ids.length) {
       const [ledgerResult, topupResult] = await Promise.all([
         client.from("wallet_ledger")
@@ -1527,12 +1527,13 @@ async function loadAdminCustomers() {
           .limit(500)
       ]);
       if (ledgerResult.error) {
-        adminWalletDataAvailable = false;
+        ledgerAvailable = false;
         console.warn("Admin wallet ledger history unavailable:", ledgerResult.error);
       } else {
         ledgerRows = ledgerResult.data || [];
       }
       if (topupResult.error) {
+        topupsAvailable = false;
         console.warn("Pending top-up summary unavailable:", topupResult.error);
       } else {
         pendingTopups = topupResult.data || [];
@@ -1578,7 +1579,8 @@ async function loadAdminCustomers() {
         _wallet: {
           balance,
           transactions: ledgerMap.get(profile.id) || [],
-          transactionsAvailable: adminWalletDataAvailable,
+          transactionsAvailable: ledgerAvailable,
+          topupsAvailable,
           pendingTopupCount: requests.length,
           pendingTopupAmount: requests.reduce((sum, request) => sum + (Number(request.amount) || 0), 0)
         }
