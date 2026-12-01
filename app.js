@@ -1943,6 +1943,11 @@ async function loadAdminCustomers() {
 
 /* ADMIN ORDERS */
 
+function orderNeedsProviderReview(order) {
+  const status = String(order.status || "pending").toLowerCase();
+  return !order.provider_order_id && ["pending", "processing", "in_progress"].includes(status);
+}
+
 function renderAdminOrders() {
   const holder = $("admin-order-list");
   if (!holder) return;
@@ -1955,7 +1960,10 @@ function renderAdminOrders() {
       order.id, order.provider_order_id, order.service_name, order.target_url,
       order.quantity, order.charge, profile.full_name, profile.email
     ].join(" ").toLowerCase();
-    return (statusFilter === "all" || status === statusFilter) && (!query || haystack.includes(query));
+    const statusMatches = statusFilter === "all"
+      || (statusFilter === "needs_provider_review" && orderNeedsProviderReview(order))
+      || status === statusFilter;
+    return statusMatches && (!query || haystack.includes(query));
   });
   const counter = $("admin-order-result-count");
   if (counter) counter.textContent = `Showing ${filtered.length} of ${adminOrderRows.length} latest orders (up to 100 loaded).`;
@@ -1974,10 +1982,12 @@ function renderAdminOrders() {
     const profile = order._profile || {};
     const status = String(order.status || "pending").toLowerCase();
     const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
+    const providerReview = orderNeedsProviderReview(order);
     return `
       <div class="admin-list-row">
         <div>
           <strong>${escapeHTML(order.service_name || "Service")}</strong>
+          ${providerReview ? '<small class="warning">Provider reference missing. Check the GCSMM dashboard before attempting a resubmission or refund.</small>' : ""}
           <small>Customer: ${escapeHTML(profile.full_name || profile.email || "Unknown")}</small>
           <small>Email: ${escapeHTML(profile.email || "Unavailable")}</small>
           <small>Order: ${escapeHTML(order.id || "—")}</small>
@@ -2016,6 +2026,14 @@ async function loadAdminOrders() {
     }
     const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
     adminOrderRows = (orders || []).map(order => ({ ...order, _profile: profileMap.get(order.user_id) || {} }));
+    const providerReviewCount = adminOrderRows.filter(orderNeedsProviderReview).length;
+    const providerReviewAlert = $("admin-provider-review-alert");
+    if (providerReviewAlert) {
+      providerReviewAlert.hidden = providerReviewCount === 0;
+      providerReviewAlert.textContent = providerReviewCount
+        ? `${providerReviewCount} of the latest ${adminOrderRows.length} orders have no provider reference and are awaiting review. Check GCSMM manually before taking action.`
+        : "";
+    }
     const sales = adminOrderRows.reduce((sum, order) => sum + (Number(order.charge) || 0), 0);
     const completed = adminOrderRows.filter(order => String(order.status || "").toLowerCase() === "completed").length;
     if ($("admin-recent-sales")) $("admin-recent-sales").textContent = formatRupees(sales);
