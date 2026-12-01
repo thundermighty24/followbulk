@@ -21,6 +21,7 @@ let pendingOrderIdempotencyKey = null;
 let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
+let adminCustomerRows = [];
 let customerOrderStatusTimer = null;
 let customerOrderStatusRefreshBusy = false;
 let lastCustomerOrderStatusRefreshAt = 0;
@@ -1409,39 +1410,97 @@ async function rejectWalletRequest(requestId) {
 
 /* ADMIN CUSTOMERS */
 
+function renderAdminCustomers() {
+  const holder = $("admin-customer-list");
+  if (!holder) return;
+  const query = String($("admin-customer-search")?.value || "").trim().toLowerCase();
+  const filtered = adminCustomerRows.filter(profile =>
+    [profile.full_name, profile.email, profile.id].join(" ").toLowerCase().includes(query)
+  );
+  const count = $("admin-customer-result-count");
+  if (count) count.textContent = `Showing ${filtered.length} of ${adminCustomerRows.length} customer accounts.`;
+  if (!adminCustomerRows.length) {
+    holder.className = "empty";
+    holder.textContent = "No customer accounts found.";
+    return;
+  }
+  if (!filtered.length) {
+    holder.className = "empty";
+    holder.textContent = "No customers match your search.";
+    return;
+  }
+  holder.className = "admin-customer-directory";
+  holder.innerHTML = filtered.map(profile => {
+    const stats = profile._stats || { total: 0, completed: 0, pending: 0, failed: 0, spend: 0, orders: [] };
+    const recentOrders = stats.orders.slice(0, 5);
+    return `
+      <article class="admin-customer-card">
+        <div class="admin-customer-heading">
+          <div>
+            <strong>${escapeHTML(profile.full_name || "Unnamed customer")}</strong>
+            <small>${escapeHTML(profile.email || "Email unavailable")}</small>
+            <small>Joined: ${formatDate(profile.created_at)}</small>
+            <small>Account: ${escapeHTML(String(profile.id || "").slice(0, 8))}…</small>
+          </div>
+          <span class="request-status">${escapeHTML(profile.role || "customer")}</span>
+        </div>
+        <div class="admin-customer-metrics">
+          <div><strong>${stats.total}</strong><small>Total orders</small></div>
+          <div><strong>${stats.completed}</strong><small>Completed</small></div>
+          <div><strong>${stats.pending}</strong><small>Active / pending</small></div>
+          <div><strong>${stats.failed}</strong><small>Failed / cancelled</small></div>
+          <div><strong>${formatRupees(stats.spend)}</strong><small>Recorded order spend</small></div>
+        </div>
+        <details class="admin-customer-history">
+          <summary>View recent orders (${stats.orders.length})</summary>
+          ${recentOrders.length ? recentOrders.map(order => `
+            <div class="admin-customer-order">
+              <div><strong>${escapeHTML(order.service_name || "Service order")}</strong><small>${formatDate(order.created_at)} · Qty ${escapeHTML(order.quantity ?? "—")}</small></div>
+              <div><strong>${formatRupees(order.charge)}</strong><small>${escapeHTML(order.status || "pending")}</small></div>
+            </div>
+          `).join("") : '<p class="admin-customer-empty">No orders placed yet.</p>'}
+        </details>
+      </article>
+    `;
+  }).join("");
+}
+
 async function loadAdminCustomers() {
   if (!isAdmin) return;
-
   const holder = $("admin-customer-list");
-
+  if (!holder) return;
+  holder.textContent = "Loading customer activity...";
   try {
-    const { data, error } = await client
-      .from("profiles")
-      .select("id,email,full_name,role,created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) throw error;
-
-    if (!data?.length) {
-      holder.textContent = "No customer accounts found.";
-      return;
-    }
-
-    holder.innerHTML = data.map(profile => `
-      <div class="admin-list-row">
-        <div>
-          <strong>${escapeHTML(profile.full_name || "Unnamed customer")}</strong>
-          <small>${escapeHTML(profile.email || "")}</small>
-          <small>Joined: ${formatDate(profile.created_at)}</small>
-        </div>
-        <span class="request-status">${escapeHTML(profile.role)}</span>
-      </div>
-    `).join("");
-
+    const [profileResult, orderResult] = await Promise.all([
+      client.from("profiles").select("id,email,full_name,role,created_at").order("created_at", { ascending: false }).limit(500),
+      client.from("orders").select("id,user_id,service_name,quantity,charge,status,created_at").order("created_at", { ascending: false }).limit(1000)
+    ]);
+    if (profileResult.error) throw profileResult.error;
+    if (orderResult.error) throw orderResult.error;
+    const orderMap = new Map();
+    (orderResult.data || []).forEach(order => {
+      if (!orderMap.has(order.user_id)) orderMap.set(order.user_id, []);
+      orderMap.get(order.user_id).push(order);
+    });
+    adminCustomerRows = (profileResult.data || []).map(profile => {
+      const orders = orderMap.get(profile.id) || [];
+      const statuses = orders.map(order => String(order.status || "pending").toLowerCase());
+      return {
+        ...profile,
+        _stats: {
+          total: orders.length,
+          completed: statuses.filter(status => status === "completed").length,
+          pending: statuses.filter(status => ["pending", "processing", "in_progress"].includes(status)).length,
+          failed: statuses.filter(status => ["failed", "cancelled", "partial"].includes(status)).length,
+          spend: orders.reduce((sum, order) => sum + (Number(order.charge) || 0), 0),
+          orders
+        }
+      };
+    });
+    renderAdminCustomers();
   } catch (error) {
-    holder.textContent = "Unable to load customers: " + error.message;
-    console.error("Admin customers error:", error);
+    holder.textContent = "Unable to load customer activity: " + error.message;
+    console.error("Admin customer activity error:", error);
   }
 }
 
@@ -2141,6 +2200,7 @@ function setupEvents() {
   on("topup-form", "submit", submitTopup);
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
   on("admin-refresh-customers", "click", loadAdminCustomers);
+  on("admin-customer-search", "input", renderAdminCustomers);
   on("admin-refresh-orders", "click", loadAdminOrders);
   on("admin-order-search", "input", renderAdminOrders);
   on("admin-order-status-filter", "change", renderAdminOrders);
