@@ -1289,9 +1289,21 @@ async function submitTopup(event) {
     await Promise.all([loadWalletRequests(), loadCustomerDashboardStats()]);
 
   } catch (error) {
-    setMessage("topup-message", error.message || "Unable to submit request.");
+    const duplicateReference =
+      error?.code === "23505" ||
+      /duplicate key value violates unique constraint/i.test(String(error?.message || ""));
+
+    if (duplicateReference) {
+      setMessage(
+        "topup-message",
+        "This payment reference appears to have been submitted already. Check your top-up history and do not submit the same payment again."
+      );
+      await loadWalletRequests();
+    } else {
+      setMessage("topup-message", error.message || "Unable to submit request.");
+    }
   } finally {
-    button.disabled = !currentUser;
+    button.disabled = !currentUser || isAdmin;
     button.textContent = "Submit top-up request";
   }
 }
