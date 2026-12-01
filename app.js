@@ -502,10 +502,14 @@ async function refreshSession() {
   setText("user-label", currentUser ? (currentProfile?.full_name || currentUser.email) : "");
   setText("auth-status", currentUser ? (isAdmin ? "Signed in as administrator" : "Signed in as " + currentUser.email) : "Sign in to view your account");
   setText("account-info", currentUser ? `Welcome, ${currentProfile?.full_name || currentUser.email}. Your account is active.` : "Your account activity will appear here after login.");
-  const amount = $("topup-amount"); if (amount) amount.disabled = !currentUser;
-  const utr = $("topup-utr"); if (utr) utr.disabled = !currentUser;
-  const topupForm = $("topup-form"); if (topupForm) { const submit = topupForm.querySelector("button"); if (submit) submit.disabled = !currentUser; }
+  const amount = $("topup-amount"); if (amount) amount.disabled = !currentUser || isAdmin;
+  const utr = $("topup-utr"); if (utr) utr.disabled = !currentUser || isAdmin;
+  const topupForm = $("topup-form"); if (topupForm) { const submit = topupForm.querySelector("button"); if (submit) submit.disabled = !currentUser || isAdmin; }
   updateOrderFormAvailability();
+  if ($("dashboard") && isAdmin) {
+    setMessage("topup-message", "You are signed in with an administrator account. Use a separate customer account to submit top-ups.");
+    setMessage("order-message", "You are signed in with an administrator account. Use a separate customer account to place orders.");
+  }
   // Customer-only account data is loaded only on the customer page.
   if ($("dashboard")) {
     const hero = document.querySelector('.customer-page .hero');
@@ -904,9 +908,9 @@ function updateOrderFormAvailability() {
   if (!button || !urlInput || !quantityInput) return;
 
   const quantityIssue = getOrderQuantityIssue();
-  const canOrder = Boolean(currentUser && selectedService);
+  const canOrder = Boolean(currentUser && !isAdmin && selectedService);
   button.disabled = !canOrder || Boolean(quantityIssue);
-  urlInput.disabled = !currentUser;
+  urlInput.disabled = !currentUser || isAdmin;
   quantityInput.disabled = !canOrder;
 
   urlInput.placeholder = selectedService
@@ -959,6 +963,11 @@ async function submitOrder(event) {
   if (!currentUser) {
     setMessage("order-message", "Please log in before placing an order.");
     openAuth("login");
+    return;
+  }
+
+  if (isAdmin) {
+    setMessage("order-message", "Orders can only be placed from a customer account. Please log out and sign in with your customer account.");
     return;
   }
 
@@ -1111,6 +1120,11 @@ async function submitTopup(event) {
 
   if (!currentUser) {
     setMessage("topup-message", "Please login before submitting a top-up request.");
+    return;
+  }
+
+  if (isAdmin) {
+    setMessage("topup-message", "Wallet top-ups can only be submitted from a customer account. Please log out and sign in with your customer account.");
     return;
   }
 
