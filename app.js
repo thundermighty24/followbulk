@@ -22,6 +22,9 @@ let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
 let adminCustomerRows = [];
+let adminFinanceProfiles = new Map();
+let adminTopupReconciliationRows = [];
+let adminWalletLedgerRows = [];
 let customerOrderStatusTimer = null;
 let customerOrderStatusRefreshBusy = false;
 let lastCustomerOrderStatusRefreshAt = 0;
@@ -1408,6 +1411,163 @@ async function rejectWalletRequest(requestId) {
   }
 }
 
+/* ADMIN TRANSACTIONS AND PAYMENT RECONCILIATION */
+function getTopupReconciliation(request, ledgerRows) {
+  const matching = ledgerRows.filter(entry =>
+    entry.user_id === request.user_id &&
+    String(entry.entry_type || "").toLowerCase() === "credit" &&
+    String(entry.reference_type || "").toLowerCase() === "wallet_request" &&
+    String(entry.reference_id || "") === String(request.id)
+  );
+  const matchingAmount = matching.filter(entry =>
+    Math.abs((Number(entry.amount) || 0) - (Number(request.amount) || 0)) < 0.01
+  );
+  let state = "pending";
+  let label = "Awaiting review";
+  let detail = "No wallet credit should be created until payment is independently verified.";
+  if (request.status === "rejected") {
+    state = "rejected";
+    label = "Rejected";
+    detail = request.admin_note || "Request was rejected; no credit expected.";
+  } else if (request.status === "approved" && matching.length === 1 && matchingAmount.length === 1) {
+    state = "matched";
+    label = "Matched ledger credit";
+    detail = "One credit matches the customer, request reference and amount.";
+  } else if (request.status === "approved") {
+    state = "issue";
+    if (matching.length > 1) {
+      label = "Multiple matching credits";
+      detail = "More than one wallet credit references this top-up request. Review the ledger.";
+    } else if (matching.length === 1 && matchingAmount.length === 0) {
+      label = "Amount mismatch";
+      detail = "A credit references this request, but its amount differs from the submitted request.";
+    } else {
+      label = "Missing ledger credit";
+      detail = "The request is approved, but no matching wallet credit was found.";
+    }
+  }
+  return { request, matching, state, label, detail };
+}
+
+function renderAdminTopupReconciliation() {
+  const holder = $("admin-reconcile-list");
+  if (!holder) return;
+  const query = String($("admin-reconcile-search")?.value || "").trim().toLowerCase();
+  const filter = String($("admin-reconcile-status")?.value || "all").toLowerCase();
+  const rows = adminTopupReconciliationRows.filter(row => {
+    const request = row.request;
+    const profile = adminFinanceProfiles.get(request.user_id) || {};
+    const haystack = [profile.full_name, profile.email, request.utr_reference, request.id, request.amount, request.admin_note].join(" ").toLowerCase();
+    return (filter === "all" || row.state === filter) && (!query || haystack.includes(query));
+  });
+  const count = $("admin-reconcile-result-count");
+  if (count) count.textContent = "Showing " + rows.length + " of " + adminTopupReconciliationRows.length + " top-up requests.";
+  if (!rows.length) {
+    holder.className = "empty";
+    holder.textContent = adminTopupReconciliationRows.length ? "No top-up requests match these filters." : "No wallet top-up requests found.";
+    return;
+  }
+  holder.className = "admin-finance-list";
+  holder.innerHTML = rows.map(row => {
+    const request = row.request;
+    const profile = adminFinanceProfiles.get(request.user_id) || {};
+    const statusClass = row.state === "matched" ? "matched" : row.state === "issue" ? "issue" : row.state === "pending" ? "pending" : "rejected";
+    const ledger = row.matching[0];
+    return '<article class="admin-finance-row"><div class="admin-finance-row-main"><strong>' +
+      formatRupees(request.amount) + ' · ' + escapeHTML(profile.full_name || profile.email || "Customer") +
+      '</strong><small>' + escapeHTML(profile.email || "Email unavailable") +
+      '</small><small>UTR / payment reference: ' + escapeHTML(request.utr_reference || "Not supplied") +
+      '</small><small>Request: ' + escapeHTML(request.id) +
+      '</small><small>Submitted: ' + formatDate(request.created_at) +
+      '</small>' + (request.admin_note ? '<small>Admin note: ' + escapeHTML(request.admin_note) + '</small>' : '') +
+      (ledger ? '<small>Ledger entry: ' + escapeHTML(ledger.id) + ' · ' + formatDate(ledger.created_at) + '</small>' : '') +
+      '<small>' + escapeHTML(row.detail) + '</small></div><span class="admin-reconcile-badge ' +
+      statusClass + '">' + escapeHTML(row.label) + '</span></article>';
+  }).join("");
+}
+
+function renderAdminWalletLedger() {
+  const holder = $("admin-ledger-list");
+  if (!holder) return;
+  const query = String($("admin-ledger-search")?.value || "").trim().toLowerCase();
+  const typeFilter = String($("admin-ledger-type")?.value || "all").toLowerCase();
+  const rows = adminWalletLedgerRows.filter(entry => {
+    const profile = adminFinanceProfiles.get(entry.user_id) || {};
+    const type = String(entry.entry_type || "").toLowerCase();
+    const haystack = [profile.full_name, profile.email, entry.description, entry.reference_type, entry.reference_id, entry.id, entry.amount].join(" ").toLowerCase();
+    return (typeFilter === "all" || type === typeFilter) && (!query || haystack.includes(query));
+  });
+  const count = $("admin-ledger-result-count");
+  if (count) count.textContent = "Showing " + rows.length + " of " + adminWalletLedgerRows.length + " ledger entries (up to 2,000 loaded).";
+  if (!rows.length) {
+    holder.className = "empty";
+    holder.textContent = adminWalletLedgerRows.length ? "No ledger entries match these filters." : "No wallet ledger entries found.";
+    return;
+  }
+  holder.className = "admin-finance-list";
+  holder.innerHTML = rows.map(entry => {
+    const profile = adminFinanceProfiles.get(entry.user_id) || {};
+    const type = String(entry.entry_type || "adjustment").toLowerCase();
+    const rawAmount = Number(entry.amount) || 0;
+    const signedAmount = type === "debit" ? -Math.abs(rawAmount) : (type === "adjustment" ? rawAmount : Math.abs(rawAmount));
+    const amountText = (signedAmount < 0 ? "−" : "+") + formatRupees(Math.abs(signedAmount));
+    const typeClass = ["credit", "debit", "refund", "adjustment"].includes(type) ? type : "adjustment";
+    return '<article class="admin-finance-row"><div class="admin-finance-row-main"><strong>' +
+      escapeHTML(profile.full_name || profile.email || "Customer") +
+      '</strong><small>' + escapeHTML(profile.email || "Email unavailable") +
+      '</small><small>' + escapeHTML(entry.description || "Wallet " + type) +
+      '</small><small>' + formatDate(entry.created_at) + ' · ' + escapeHTML(type) +
+      '</small><small>Reference: ' + escapeHTML(entry.reference_type || "—") + ' · ' + escapeHTML(entry.reference_id || "—") +
+      '</small><small>Entry ID: ' + escapeHTML(entry.id) +
+      '</small></div><div class="admin-finance-amount ' + typeClass + '">' + amountText + '</div></article>';
+  }).join("");
+}
+
+async function loadAdminTransactions() {
+  if (!currentUser || !isAdmin) return;
+  const reconciliationHolder = $("admin-reconcile-list");
+  const ledgerHolder = $("admin-ledger-list");
+  if (reconciliationHolder) reconciliationHolder.textContent = "Loading top-up reconciliation...";
+  if (ledgerHolder) ledgerHolder.textContent = "Loading wallet ledger...";
+  setMessage("admin-transaction-message", "Reading wallet records. No balances will be changed.");
+  try {
+    const [profileResult, requestResult, ledgerResult] = await Promise.all([
+      client.from("profiles").select("id,email,full_name,role"),
+      client.from("wallet_requests").select("id,user_id,amount,utr_reference,status,created_at,admin_note").order("created_at", { ascending: false }).limit(1000),
+      client.from("wallet_ledger").select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at").order("created_at", { ascending: false }).limit(2000)
+    ]);
+    if (profileResult.error) throw profileResult.error;
+    if (requestResult.error) throw requestResult.error;
+    if (ledgerResult.error) throw ledgerResult.error;
+    adminFinanceProfiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
+    adminWalletLedgerRows = ledgerResult.data || [];
+    adminTopupReconciliationRows = (requestResult.data || []).map(request =>
+      getTopupReconciliation(request, adminWalletLedgerRows)
+    );
+    const matched = adminTopupReconciliationRows.filter(row => row.state === "matched").length;
+    const pending = adminTopupReconciliationRows.filter(row => row.state === "pending").length;
+    const issues = adminTopupReconciliationRows.filter(row => row.state === "issue").length;
+    if ($("admin-ledger-count")) $("admin-ledger-count").textContent = adminWalletLedgerRows.length.toLocaleString("en-IN");
+    if ($("admin-reconciled-count")) $("admin-reconciled-count").textContent = matched.toLocaleString("en-IN");
+    if ($("admin-reconcile-pending")) $("admin-reconcile-pending").textContent = pending.toLocaleString("en-IN");
+    if ($("admin-reconcile-issues")) $("admin-reconcile-issues").textContent = issues.toLocaleString("en-IN");
+    renderAdminTopupReconciliation();
+    renderAdminWalletLedger();
+    setMessage("admin-transaction-message", "Records loaded read-only. Reconciliation compares request IDs, customer IDs and exact amounts.", "success");
+  } catch (error) {
+    if (reconciliationHolder) {
+      reconciliationHolder.className = "empty";
+      reconciliationHolder.textContent = "Unable to load top-up reconciliation: " + error.message;
+    }
+    if (ledgerHolder) {
+      ledgerHolder.className = "empty";
+      ledgerHolder.textContent = "Unable to load wallet ledger: " + error.message;
+    }
+    setMessage("admin-transaction-message", "Finance records could not be loaded: " + error.message);
+    console.error("Admin transaction workspace error:", error);
+  }
+}
+
 /* ADMIN CUSTOMERS */
 
 function renderAdminCustomers() {
@@ -2156,6 +2316,7 @@ function showAdminView(view, scroll = true) {
     qr: "UPI QR workspace — publish only a QR image you have personally verified.",
     customers: "Customer workspace — review registered customer accounts.",
     orders: "Orders workspace — monitor recorded orders.",
+    transactions: "Finance workspace — reconcile top-up requests against wallet-ledger entries.",
     overview: "Dashboard overview."
   };
   if (hint) hint.textContent = labels[view] || labels.overview;
@@ -2166,6 +2327,7 @@ function showAdminView(view, scroll = true) {
   $("menu-toggle")?.setAttribute("aria-expanded", "false");
   const target = view === "overview" ? $("admin-dashboard") : document.querySelector(`[data-admin-panel="${view}"]`);
   if (scroll && target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (view === "transactions") loadAdminTransactions();
 }
 
 async function loadConfiguredQr() {
@@ -2288,6 +2450,11 @@ function setupEvents() {
   });
   on("topup-form", "submit", submitTopup);
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
+  on("admin-refresh-transactions", "click", loadAdminTransactions);
+  on("admin-reconcile-search", "input", renderAdminTopupReconciliation);
+  on("admin-reconcile-status", "change", renderAdminTopupReconciliation);
+  on("admin-ledger-search", "input", renderAdminWalletLedger);
+  on("admin-ledger-type", "change", renderAdminWalletLedger);
   on("admin-refresh-customers", "click", loadAdminCustomers);
   on("admin-customer-search", "input", renderAdminCustomers);
   on("admin-refresh-orders", "click", loadAdminOrders);
