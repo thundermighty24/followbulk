@@ -20,6 +20,7 @@ let selectedPricingService = null;
 let pendingOrderIdempotencyKey = null;
 let authMode = "login";
 let customerOrderRows = [];
+let adminOrderRows = [];
 let customerOrderStatusTimer = null;
 let customerOrderStatusRefreshBusy = false;
 let lastCustomerOrderStatusRefreshAt = 0;
@@ -1446,64 +1447,84 @@ async function loadAdminCustomers() {
 
 /* ADMIN ORDERS */
 
-async function loadAdminOrders() {
-  if (!currentUser || !isAdmin) return;
-
+function renderAdminOrders() {
   const holder = $("admin-order-list");
   if (!holder) return;
+  const query = String($("admin-order-search")?.value || "").trim().toLowerCase();
+  const statusFilter = String($("admin-order-status-filter")?.value || "all").toLowerCase();
+  const filtered = adminOrderRows.filter(order => {
+    const profile = order._profile || {};
+    const status = String(order.status || "pending").toLowerCase();
+    const haystack = [
+      order.id, order.provider_order_id, order.service_name, order.target_url,
+      order.quantity, order.charge, profile.full_name, profile.email
+    ].join(" ").toLowerCase();
+    return (statusFilter === "all" || status === statusFilter) && (!query || haystack.includes(query));
+  });
+  const counter = $("admin-order-result-count");
+  if (counter) counter.textContent = `Showing ${filtered.length} of ${adminOrderRows.length} latest orders (up to 100 loaded).`;
+  if (!adminOrderRows.length) {
+    holder.className = "empty";
+    holder.textContent = "No orders found.";
+    return;
+  }
+  if (!filtered.length) {
+    holder.className = "empty";
+    holder.textContent = "No orders match your search or status filter.";
+    return;
+  }
+  holder.className = "";
+  holder.innerHTML = filtered.map(order => {
+    const profile = order._profile || {};
+    const status = String(order.status || "pending").toLowerCase();
+    const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
+    return `
+      <div class="admin-list-row">
+        <div>
+          <strong>${escapeHTML(order.service_name || "Service")}</strong>
+          <small>Customer: ${escapeHTML(profile.full_name || profile.email || "Unknown")}</small>
+          <small>Email: ${escapeHTML(profile.email || "Unavailable")}</small>
+          <small>Order: ${escapeHTML(order.id || "—")}</small>
+          <small>Target: ${escapeHTML(order.target_url || "—")}</small>
+          <small>Quantity: ${escapeHTML(order.quantity)}</small>
+          <small>Charge: ${formatRupees(order.charge)}</small>
+          <small>Provider order: ${escapeHTML(order.provider_order_id || "Not submitted")}</small>
+          <small>Start count: ${escapeHTML(order.start_count ?? "—")}</small>
+          <small>Remaining: ${escapeHTML(order.remains ?? "—")}</small>
+          <small>Created: ${formatDate(order.created_at)}</small>
+        </div>
+        <span class="request-status ${safeStatus}">${escapeHTML(status)}</span>
+      </div>
+    `;
+  }).join("");
+}
 
+async function loadAdminOrders() {
+  if (!currentUser || !isAdmin) return;
+  const holder = $("admin-order-list");
+  if (!holder) return;
   holder.textContent = "Loading orders...";
-
   try {
     const { data: orders, error } = await client
       .from("orders")
-      .select(`
-        id,user_id,provider_order_id,service_name,target_url,
-        quantity,charge,status,start_count,remains,created_at
-      `)
+      .select("id,user_id,provider_order_id,service_name,target_url,quantity,charge,status,start_count,remains,created_at")
       .order("created_at", { ascending: false })
       .limit(100);
-
     if (error) throw error;
-
-    if (!orders?.length) {
-      holder.textContent = "No orders found.";
-      return;
+    const userIds = [...new Set((orders || []).map(order => order.user_id))];
+    let profiles = [];
+    if (userIds.length) {
+      const result = await client.from("profiles").select("id,email,full_name").in("id", userIds);
+      if (result.error) throw result.error;
+      profiles = result.data || [];
     }
-
-    const userIds = [...new Set(orders.map(order => order.user_id))];
-
-    const { data: profiles, error: profileError } = await client
-      .from("profiles")
-      .select("id,email,full_name")
-      .in("id", userIds);
-
-    if (profileError) throw profileError;
-
-    const profileMap = new Map((profiles || []).map(profile => [profile.id, profile]));
-
-    holder.innerHTML = orders.map(order => {
-      const profile = profileMap.get(order.user_id) || {};
-
-      return `
-        <div class="admin-list-row">
-          <div>
-            <strong>${escapeHTML(order.service_name || "Service")}</strong>
-            <small>Customer: ${escapeHTML(profile.full_name || profile.email || "Unknown")}</small>
-            <small>Email: ${escapeHTML(profile.email || "Unavailable")}</small>
-            <small>Target: ${escapeHTML(order.target_url || "—")}</small>
-            <small>Quantity: ${escapeHTML(order.quantity)}</small>
-            <small>Charge: ${formatRupees(order.charge)}</small>
-            <small>Provider order: ${escapeHTML(order.provider_order_id || "Not submitted")}</small>
-            <small>Start count: ${escapeHTML(order.start_count ?? "—")}</small>
-            <small>Remaining: ${escapeHTML(order.remains ?? "—")}</small>
-            <small>Created: ${formatDate(order.created_at)}</small>
-          </div>
-          <span class="request-status ${escapeHTML(order.status || "pending")}">${escapeHTML(order.status || "pending")}</span>
-        </div>
-      `;
-    }).join("");
-
+    const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
+    adminOrderRows = (orders || []).map(order => ({ ...order, _profile: profileMap.get(order.user_id) || {} }));
+    const sales = adminOrderRows.reduce((sum, order) => sum + (Number(order.charge) || 0), 0);
+    const completed = adminOrderRows.filter(order => String(order.status || "").toLowerCase() === "completed").length;
+    if ($("admin-recent-sales")) $("admin-recent-sales").textContent = formatRupees(sales);
+    if ($("admin-recent-completed")) $("admin-recent-completed").textContent = String(completed);
+    renderAdminOrders();
   } catch (error) {
     holder.textContent = "Unable to load orders: " + error.message;
     console.error("Admin orders error:", error);
@@ -2121,6 +2142,8 @@ function setupEvents() {
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
   on("admin-refresh-customers", "click", loadAdminCustomers);
   on("admin-refresh-orders", "click", loadAdminOrders);
+  on("admin-order-search", "input", renderAdminOrders);
+  on("admin-order-status-filter", "change", renderAdminOrders);
   on("admin-wallet-list", "click", event => {
     const approve = event.target.closest(".approve-wallet");
     const reject = event.target.closest(".reject-wallet");
