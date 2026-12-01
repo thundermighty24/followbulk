@@ -1242,7 +1242,7 @@ async function loadAdminDashboard() {
 async function loadAdminStats() {
   try {
     const results = await Promise.all([
-      client.from("profiles").select("id", { count: "exact", head: true }),
+      client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "customer"),
       client.from("orders").select("id", { count: "exact", head: true }),
       client.from("wallet_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       client.from("services").select("id", { count: "exact", head: true }).eq("active", true)
@@ -1472,7 +1472,7 @@ async function loadAdminCustomers() {
   holder.textContent = "Loading customer activity...";
   try {
     const [profileResult, orderResult] = await Promise.all([
-      client.from("profiles").select("id,email,full_name,role,created_at").order("created_at", { ascending: false }).limit(500),
+      client.from("profiles").select("id,email,full_name,role,created_at").eq("role", "customer").order("created_at", { ascending: false }).limit(500),
       client.from("orders").select("id,user_id,service_name,quantity,charge,status,created_at").order("created_at", { ascending: false }).limit(1000)
     ]);
     if (profileResult.error) throw profileResult.error;
