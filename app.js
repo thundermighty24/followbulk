@@ -18,6 +18,8 @@ let services = [];
 let selectedService = null;
 let selectedPricingService = null;
 let pendingOrderIdempotencyKey = null;
+let pendingOrderRequest = null;
+const PENDING_ORDER_SESSION_KEY = "followbulk-pending-order-v1";
 let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
@@ -560,6 +562,7 @@ async function refreshSession() {
     await loadConfiguredQr();
   }
   configureCustomerOrderAutoRefresh();
+  restorePendingOrderDraft();
 }
 
 /* SERVICES */
@@ -974,6 +977,100 @@ function createOrderIdempotencyKey() {
   return "fb-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
 }
 
+function readPendingOrderRequest() {
+  if (!currentUser) return null;
+  if (pendingOrderRequest?.user_id === currentUser.id) return pendingOrderRequest;
+
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_ORDER_SESSION_KEY);
+    if (!raw) return null;
+
+    const saved = JSON.parse(raw);
+    if (
+      saved?.user_id !== currentUser.id ||
+      typeof saved.idempotency_key !== "string" ||
+      saved.idempotency_key.length < 8 ||
+      !Number.isSafeInteger(Number(saved.service_id)) ||
+      !Number.isSafeInteger(Number(saved.quantity)) ||
+      typeof saved.target_url !== "string"
+    ) return null;
+
+    return saved;
+  } catch (_) {
+    return null;
+  }
+}
+
+function persistPendingOrderRequest(request) {
+  pendingOrderRequest = request;
+  pendingOrderIdempotencyKey = request.idempotency_key;
+  try {
+    window.sessionStorage.setItem(PENDING_ORDER_SESSION_KEY, JSON.stringify(request));
+  } catch (error) {
+    console.warn("Pending order could not be saved for this browser tab:", error);
+  }
+}
+
+function clearPendingOrderRequest() {
+  pendingOrderRequest = null;
+  pendingOrderIdempotencyKey = null;
+  try {
+    window.sessionStorage.removeItem(PENDING_ORDER_SESSION_KEY);
+  } catch (_) {}
+}
+
+function restorePendingOrderDraft() {
+  if (!currentUser || isAdmin || !$("order-now")) return;
+
+  const pending = readPendingOrderRequest();
+  if (!pending) return;
+
+  pendingOrderRequest = pending;
+  pendingOrderIdempotencyKey = pending.idempotency_key;
+
+  const service = services.find(item => String(item.id) === String(pending.service_id));
+  if (!service) {
+    setMessage(
+      "order-message",
+      "A previous order request is still awaiting confirmation. Its service is no longer in the active catalogue. Please contact Followbulk support and do not create the same order again."
+    );
+    return;
+  }
+
+  selectedService = service;
+  const name = $("selected-service-name");
+  const rate = $("selected-service-rate");
+  const minLabel = $("selected-service-min");
+  const maxLabel = $("selected-service-max");
+  const quantityInput = $("order-quantity");
+  const targetInput = $("order-target-url");
+  const serviceSelect = $("order-service-select");
+
+  if (name) name.value = service.name || "";
+  if (rate) rate.textContent = Number.isFinite(Number(service.customer_rate))
+    ? formatRupees(service.customer_rate)
+    : "Login to view price";
+  if (minLabel) minLabel.textContent = service.min_quantity;
+  if (maxLabel) maxLabel.textContent = service.max_quantity;
+
+  if (quantityInput) {
+    quantityInput.min = String(service.min_quantity || 1);
+    quantityInput.max = String(service.max_quantity || "");
+    quantityInput.value = String(pending.quantity);
+  }
+  if (targetInput) targetInput.value = pending.target_url;
+  if (serviceSelect) serviceSelect.value = String(service.id);
+
+  updateOrderEstimate();
+  showCustomerView("order", false);
+  setMessage(
+    "order-message",
+    "A previous request is awaiting confirmation. Its original service, target and quantity have been restored. Retry only this same request; do not change its details or create a new order."
+  );
+  const button = $("place-order-button");
+  if (button) button.textContent = "Retry same request";
+}
+
 async function submitOrder(event) {
   event.preventDefault();
 
@@ -1028,10 +1125,40 @@ async function submitOrder(event) {
   button.textContent = "Submitting order...";
   setMessage("order-message", "Checking your login and submitting your order...");
 
-  // Keep the same key after an uncertain network response. A retry with this key
-  // cannot create or submit a second order.
-  if (!pendingOrderIdempotencyKey) {
-    pendingOrderIdempotencyKey = createOrderIdempotencyKey();
+  // Store the request key and exact payload before sending. sessionStorage
+  // survives a page refresh in this tab but is scoped to the signed-in customer.
+  const requestDetails = {
+    user_id: currentUser.id,
+    service_id: Number(selectedService.id),
+    service_name: selectedService.name || "",
+    quantity,
+    target_url: targetUrl
+  };
+  const savedPendingRequest = readPendingOrderRequest();
+
+  if (savedPendingRequest) {
+    const isSameRequest =
+      Number(savedPendingRequest.service_id) === requestDetails.service_id &&
+      Number(savedPendingRequest.quantity) === requestDetails.quantity &&
+      savedPendingRequest.target_url === requestDetails.target_url;
+
+    if (!isSameRequest) {
+      restorePendingOrderDraft();
+      setMessage(
+        "order-message",
+        "A previous order is still unresolved. Followbulk restored its original details. Retry that same request or contact support before placing a different order."
+      );
+      button.disabled = false;
+      button.textContent = "Retry same request";
+      return;
+    }
+
+    persistPendingOrderRequest(savedPendingRequest);
+  } else {
+    persistPendingOrderRequest({
+      ...requestDetails,
+      idempotency_key: createOrderIdempotencyKey()
+    });
   }
 
   try {
@@ -1040,7 +1167,7 @@ async function submitOrder(event) {
 
     const accessToken = sessionData?.session?.access_token;
     if (!accessToken) {
-      pendingOrderIdempotencyKey = null;
+      clearPendingOrderRequest();
       setMessage("order-message", "Your login session has expired. Please log in again.");
       openAuth("login");
       return;
@@ -1073,7 +1200,7 @@ async function submitOrder(event) {
     }
 
     if (result.refunded) {
-      pendingOrderIdempotencyKey = null;
+      clearPendingOrderRequest();
       setMessage("order-message", `${result.message || "The provider rejected the order and your wallet was refunded."} Reference: ${result.order_id || "—"}`, "success");
       await Promise.all([loadWalletBalance(), isAdmin ? loadAdminOrders() : loadCustomerDashboardStats()]);
       return;
@@ -1082,13 +1209,15 @@ async function submitOrder(event) {
     if (response.ok && result.success) {
       const existingOrder = result.order || {};
 
-      if (result.existing && !existingOrder.provider_order_id && existingOrder.status === "pending") {
+      if (result.existing && !existingOrder.provider_order_id) {
         setMessage(
           "order-message",
-          `This request already exists and is still pending provider verification. It was not submitted twice. Order reference: ${existingOrder.id || "—"}. Please do not create another request for the same order.`
+          "This request already exists but its provider reference is not yet confirmed. Order reference: " +
+            (existingOrder.id || "—") +
+            ". Please do not create another request for the same order."
         );
       } else {
-        pendingOrderIdempotencyKey = null;
+        clearPendingOrderRequest();
         setMessage(
           "order-message",
           `${result.message || "Your order was successfully submitted."} Order reference: ${existingOrder.id || "—"}. Provider reference: ${existingOrder.provider_order_id || "pending"}.`,
@@ -1106,10 +1235,17 @@ async function submitOrder(event) {
       return;
     }
 
-    // A definite HTTP/application error means the server returned a response.
-    // Retain the key only for pending/uncertain cases, handled above.
-    pendingOrderIdempotencyKey = null;
-    setMessage("order-message", result.message || `Order could not be submitted (HTTP ${response.status}). Please review your details and try again.`);
+    // Server errors and unusual 202 responses may follow a committed order.
+    // Preserve the key for these ambiguous outcomes so a retry cannot duplicate it.
+    if (response.status >= 500 || response.status === 202) {
+      setMessage(
+        "order-message",
+        "The server could not confirm the final result. Your original request key and details have been saved in this tab. Retry only this same request; do not create a new order."
+      );
+    } else {
+      clearPendingOrderRequest();
+      setMessage("order-message", result.message || `Order could not be submitted (HTTP ${response.status}). Please review your details and try again.`);
+    }
 
     if (response.status === 401) {
       await refreshSession();
@@ -2578,7 +2714,8 @@ async function init() {
     refreshSession(),
     loadServices()
   ]);
-  if (currentUser) showCustomerView("dashboard", false);
+  restorePendingOrderDraft();
+  if (currentUser && !readPendingOrderRequest()) showCustomerView("dashboard", false);
   await loadConfiguredQr();
 }
 
