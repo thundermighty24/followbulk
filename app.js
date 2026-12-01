@@ -561,6 +561,9 @@ async function refreshSession() {
     showAdminView("overview", false);
     await loadConfiguredQr();
   }
+  if (currentUser && !services.length) {
+    await loadServices();
+  }
   configureCustomerOrderAutoRefresh();
   restorePendingOrderDraft();
 }
@@ -652,106 +655,76 @@ function populateOrderServiceSelect() {
 
 async function loadServices() {
   const list = $("services-list");
+  if (!currentUser) {
+    services = [];
+    if (list) list.innerHTML = '<div class="empty">Please log in to browse the service catalogue and view INR prices.</div>';
+    if ($("service-count")) $("service-count").textContent = "Sign in to view services";
+    renderServices();
+    return;
+  }
+
   if (list) list.innerHTML = '<div class="empty">Loading services...</div>';
 
   try {
-    const { data, error } = await client
-      .from("services")
-      .select("id,name,category,description,rate,min_quantity,max_quantity,markup_percent")
-      .eq("active", true)
-      .order("category", { ascending: true })
-      .limit(1000);
-
+    const functionName = isAdmin
+      ? "followbulk_admin_services_catalogue"
+      : "followbulk_customer_services_catalogue";
+    const { data, error } = await client.rpc(functionName);
     if (error) throw error;
 
     services = data || [];
 
     updateCategoryOptions();
-    populatePricingCategories();
-    populatePricingServiceCategories();
-
-    if (currentUser) {
-      await loadCustomerPrices();
-    } else {
-      renderServices();
-    }
-
-    populateOrderServiceSelect();
     if (isAdmin) {
-      await loadAdminPricing();
+      populatePricingCategories();
+      populatePricingServiceCategories();
     }
 
+    renderServices();
+    populateOrderServiceSelect();
   } catch (error) {
     if (list) list.innerHTML = '<div class="empty">Unable to load services. Please refresh and try again.</div>';
     if ($("service-count")) $("service-count").textContent = "Service catalogue unavailable";
-    console.error("Service loading error:", error);
+    console.error("Secure service catalogue loading error:", error);
   }
 }
 
 /* CUSTOMER SELLING PRICES */
 
 async function loadCustomerPrices() {
-  if (!currentUser || !services.length) {
-    renderServices();
-    return;
-  }
+  if (!currentUser || isAdmin) return;
 
   try {
-    const { data, error } = await client
-      .from("services_with_pricing")
-      .select("*")
-      .limit(1000);
-
+    const { data, error } = await client.rpc("followbulk_customer_services_catalogue");
     if (error) throw error;
 
-    pricingViewData = {};
+    services = data || [];
+    updateCategoryOptions();
+    renderServices();
+    populateOrderServiceSelect();
 
-    (data || []).forEach(item => {
-      pricingViewData[String(item.id)] = item;
-    });
-
-    services = services.map(service => {
-      const pricing = pricingViewData[String(service.id)];
-
-      return {
-        ...service,
-        customer_rate: pricing ? Number(pricing.customer_rate) : null,
-        effective_markup: pricing
-          ? Number(pricing.effective_markup ?? pricing.markup_percent)
-          : null
-      };
-    });
-
-    // Refresh the selected service object after login/pricing reload so its
-    // customer_rate is current even if it was selected before signing in.
     if (selectedService) {
       selectedService = services.find(
         service => String(service.id) === String(selectedService.id)
       ) || null;
 
       if (selectedService) {
-        $("selected-service-rate").textContent =
-          Number.isFinite(Number(selectedService.customer_rate))
+        const rateLabel = $("selected-service-rate");
+        if (rateLabel) {
+          rateLabel.textContent = Number.isFinite(Number(selectedService.customer_rate))
             ? formatRupees(selectedService.customer_rate)
-            : "Login to view price";
+            : "Price unavailable";
+        }
         updateOrderEstimate();
         updateOrderFormAvailability();
       }
     }
-
-    renderServices();
-    populateOrderServiceSelect();
-
   } catch (error) {
-    console.error("Customer pricing could not be loaded:", error);
-
-    services = services.map(service => ({
-      ...service,
-      customer_rate: null
-    }));
-
+    console.error("Secure customer catalogue could not be loaded:", error);
+    services = [];
     renderServices();
     populateOrderServiceSelect();
+    if ($("service-count")) $("service-count").textContent = "Service catalogue unavailable";
   }
 }
 
@@ -1415,20 +1388,20 @@ async function loadAdminStats() {
       client.from("profiles").select("id", { count: "exact", head: true }).eq("role", "customer"),
       client.from("orders").select("id", { count: "exact", head: true }),
       client.from("wallet_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-      client.from("services").select("id", { count: "exact", head: true }).eq("active", true)
+      client.rpc("followbulk_admin_services_catalogue")
     ]);
 
-    const [customers, orders, pending, serviceCount] = results;
+    const [customers, orders, pending, serviceCatalogue] = results;
 
     if (customers.error) throw customers.error;
     if (orders.error) throw orders.error;
     if (pending.error) throw pending.error;
-    if (serviceCount.error) throw serviceCount.error;
+    if (serviceCatalogue.error) throw serviceCatalogue.error;
 
     $("admin-customer-count").textContent = customers.count ?? 0;
     $("admin-order-count").textContent = orders.count ?? 0;
     $("admin-pending-count").textContent = pending.count ?? 0;
-    $("admin-service-count").textContent = serviceCount.count ?? 0;
+    $("admin-service-count").textContent = (serviceCatalogue.data || []).length;
 
   } catch (error) {
     setMessage("admin-message", "Some dashboard statistics could not be loaded: " + error.message);
@@ -2132,30 +2105,18 @@ async function loadAdminPricing() {
   setMessage("admin-pricing-message", "Loading pricing settings...");
 
   try {
-    const { data: settings, error: settingsError } = await client
-      .from("followbulk_pricing_settings")
-      .select("default_markup")
-      .eq("id", true)
-      .maybeSingle();
+    const { data, error } = await client.rpc("followbulk_admin_get_pricing_config");
+    if (error) throw error;
 
-    if (settingsError) throw settingsError;
-
-    defaultMarkup = Number(settings?.default_markup ?? 30);
+    const config = data || {};
+    defaultMarkup = Number(config.default_markup ?? 30);
 
     if ($("default-markup")) {
       $("default-markup").value = defaultMarkup;
     }
 
-    const { data: categories, error: categoryError } = await client
-      .from("followbulk_category_pricing")
-      .select("category,markup_percent")
-      .order("category");
-
-    if (categoryError) throw categoryError;
-
     categoryMarkups = {};
-
-    (categories || []).forEach(item => {
+    (Array.isArray(config.categories) ? config.categories : []).forEach(item => {
       categoryMarkups[item.category] = Number(item.markup_percent);
     });
 
@@ -2164,8 +2125,7 @@ async function loadAdminPricing() {
     populatePricingCategories();
     populatePricingServiceCategories();
 
-    setMessage("admin-pricing-message", "Pricing settings loaded.", "success");
-
+    setMessage("admin-pricing-message", "Secure pricing settings loaded.", "success");
   } catch (error) {
     setMessage("admin-pricing-message", "Unable to load pricing settings: " + error.message);
     console.error("Admin pricing load error:", error);
@@ -2245,7 +2205,6 @@ async function saveDefaultMarkup() {
   if (!isAdmin) return;
 
   const value = Number($("default-markup")?.value);
-
   if (!validMarkup(value)) {
     setMessage("admin-pricing-message", "Enter a markup between 0 and 10000.");
     return;
@@ -2253,27 +2212,19 @@ async function saveDefaultMarkup() {
 
   const button = $("save-default-markup");
   if (button) button.disabled = true;
-
   setMessage("admin-pricing-message", "Saving default markup...");
 
   try {
-    const { error } = await client
-      .from("followbulk_pricing_settings")
-      .update({
-        default_markup: value,
-        updated_at: new Date().toISOString()
-      })
-      .eq("id", true);
-
+    const { data, error } = await client.rpc("followbulk_admin_set_default_markup", {
+      p_markup: value
+    });
     if (error) throw error;
+    if (data !== true) throw new Error("The database did not confirm the markup update.");
 
     defaultMarkup = value;
-
-    setMessage("admin-pricing-message", "Default markup saved successfully.", "success");
+    setMessage("admin-pricing-message", "Default markup saved securely.", "success");
     showToast("Default markup updated.");
-
     await refreshPricingAfterChange();
-
   } catch (error) {
     setMessage("admin-pricing-message", "Unable to save default markup: " + error.message);
     console.error("Default markup save error:", error);
@@ -2294,7 +2245,6 @@ async function saveCategoryMarkup() {
     setMessage("category-pricing-message", "Please choose a category.");
     return;
   }
-
   if (!validMarkup(value)) {
     setMessage("category-pricing-message", "Enter a markup between 0 and 10000.");
     return;
@@ -2302,29 +2252,20 @@ async function saveCategoryMarkup() {
 
   const button = $("save-category-markup");
   if (button) button.disabled = true;
-
   setMessage("category-pricing-message", "Saving category markup...");
 
   try {
-    const { error } = await client
-      .from("followbulk_category_pricing")
-      .upsert({
-        category,
-        markup_percent: value,
-        updated_at: new Date().toISOString()
-      }, {
-        onConflict: "category"
-      });
-
+    const { data, error } = await client.rpc("followbulk_admin_set_category_markup", {
+      p_category: category,
+      p_markup: value
+    });
     if (error) throw error;
+    if (data !== true) throw new Error("The database did not confirm the category markup update.");
 
     categoryMarkups[category] = value;
-
-    setMessage("category-pricing-message", "Category markup saved successfully.", "success");
+    setMessage("category-pricing-message", "Category markup saved securely.", "success");
     showToast("Category markup updated.");
-
     await refreshPricingAfterChange();
-
   } catch (error) {
     setMessage("category-pricing-message", "Unable to save category markup: " + error.message);
     console.error("Category markup save error:", error);
@@ -2339,35 +2280,29 @@ async function resetCategoryMarkup() {
   if (!isAdmin) return;
 
   const category = $("pricing-category")?.value;
-
   if (!category) {
     setMessage("category-pricing-message", "Please choose a category.");
     return;
   }
-
   if (!confirm(`Remove the custom markup for ${category}?`)) return;
 
   setMessage("category-pricing-message", "Resetting category markup...");
 
   try {
-    const { error } = await client
-      .from("followbulk_category_pricing")
-      .delete()
-      .eq("category", category);
-
+    const { data, error } = await client.rpc("followbulk_admin_reset_category_markup", {
+      p_category: category
+    });
     if (error) throw error;
+    if (data !== true) throw new Error("The database did not confirm the category reset.");
 
     delete categoryMarkups[category];
     updateCategoryMarkupField();
-
     setMessage(
       "category-pricing-message",
-      "Category markup removed. It will now use the default markup unless a service has its own markup.",
+      "Category markup removed. The category will inherit default markup unless a service has its own override.",
       "success"
     );
-
     await refreshPricingAfterChange();
-
   } catch (error) {
     setMessage("category-pricing-message", "Unable to reset category markup: " + error.message);
     console.error("Category markup reset error:", error);
@@ -2498,7 +2433,6 @@ async function saveIndividualMarkup() {
   }
 
   const value = Number($("individual-markup")?.value);
-
   if (!validMarkup(value)) {
     setMessage("individual-pricing-message", "Enter a markup between 0 and 10000.");
     return;
@@ -2506,27 +2440,21 @@ async function saveIndividualMarkup() {
 
   const button = $("save-individual-markup");
   if (button) button.disabled = true;
-
   setMessage("individual-pricing-message", "Saving individual markup...");
 
   try {
-    const { error } = await client
-      .from("services")
-      .update({ markup_percent: value })
-      .eq("id", selectedPricingService.id);
-
+    const { data, error } = await client.rpc("followbulk_admin_set_service_markup", {
+      p_service_id: selectedPricingService.id,
+      p_markup: value
+    });
     if (error) throw error;
-
-    selectedPricingService.markup_percent = value;
-
-    setMessage("individual-pricing-message", "Individual service markup saved successfully.", "success");
-    showToast("Individual service markup updated.");
+    if (data !== true) throw new Error("The database did not confirm the service markup update.");
 
     const selectedId = selectedPricingService.id;
-
+    setMessage("individual-pricing-message", "Individual service markup saved securely.", "success");
+    showToast("Individual service markup updated.");
     await refreshPricingAfterChange();
     selectPricingService(selectedId);
-
   } catch (error) {
     setMessage("individual-pricing-message", "Unable to save individual markup: " + error.message);
     console.error("Individual markup save error:", error);
@@ -2544,28 +2472,23 @@ async function resetIndividualMarkup() {
   }
 
   if (!confirm("Remove this service's individual markup?")) return;
-
   setMessage("individual-pricing-message", "Resetting individual markup...");
 
   try {
     const selectedId = selectedPricingService.id;
-
-    const { error } = await client
-      .from("services")
-      .update({ markup_percent: null })
-      .eq("id", selectedId);
-
+    const { data, error } = await client.rpc("followbulk_admin_reset_service_markup", {
+      p_service_id: selectedId
+    });
     if (error) throw error;
+    if (data !== true) throw new Error("The database did not confirm the service markup reset.");
 
     setMessage(
       "individual-pricing-message",
       "Individual markup removed. The service will inherit category or default markup.",
       "success"
     );
-
     await refreshPricingAfterChange();
     selectPricingService(selectedId);
-
   } catch (error) {
     setMessage("individual-pricing-message", "Unable to reset individual markup: " + error.message);
     console.error("Individual markup reset error:", error);
@@ -2576,11 +2499,7 @@ async function resetIndividualMarkup() {
 
 async function refreshPricingAfterChange() {
   await loadAdminPricing();
-
-  if (currentUser) {
-    await loadCustomerPrices();
-  }
-
+  await loadServices();
   populatePricingServiceCategories();
   renderPricingServiceList();
 }
@@ -2809,10 +2728,8 @@ async function init() {
   try { savedTheme = localStorage.getItem("followbulk-customer-theme") || "ultimate"; } catch (_) {}
   applyCustomerTheme(savedTheme);
 
-  await Promise.all([
-    refreshSession(),
-    loadServices()
-  ]);
+  await refreshSession();
+  if (currentUser && !services.length) await loadServices();
   restorePendingOrderDraft();
   if (currentUser && !readPendingOrderRequest()) showCustomerView("dashboard", false);
   await loadConfiguredQr();
