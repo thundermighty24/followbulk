@@ -1541,8 +1541,21 @@ async function loadAdminTransactions() {
     if (ledgerResult.error) throw ledgerResult.error;
     adminFinanceProfiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
     adminWalletLedgerRows = ledgerResult.data || [];
-    adminTopupReconciliationRows = (requestResult.data || []).map(request =>
-      getTopupReconciliation(request, adminWalletLedgerRows)
+    const walletRequests = requestResult.data || [];
+    const requestIds = walletRequests.map(request => request.id);
+    let topupCreditRows = [];
+    if (requestIds.length) {
+      const topupCreditResult = await client.from("wallet_ledger")
+        .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
+        .in("reference_id", requestIds)
+        .eq("reference_type", "wallet_request")
+        .eq("entry_type", "credit")
+        .limit(3000);
+      if (topupCreditResult.error) throw topupCreditResult.error;
+      topupCreditRows = topupCreditResult.data || [];
+    }
+    adminTopupReconciliationRows = walletRequests.map(request =>
+      getTopupReconciliation(request, topupCreditRows)
     );
     const matched = adminTopupReconciliationRows.filter(row => row.state === "matched").length;
     const pending = adminTopupReconciliationRows.filter(row => row.state === "pending").length;
