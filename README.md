@@ -1,37 +1,57 @@
-# Followbulk — connected free starter
+# Followbulk
 
-This is a static frontend starter connected to the Supabase project details supplied in the chat.
+Followbulk is a customer/admin SMM reseller panel built with a static GitHub Pages frontend, Supabase Auth/database/Edge Functions, and GCSMM as the upstream provider.
 
-## Included now
-- Responsive Followbulk landing page
-- Supabase email/password sign-up and login
-- Reads active services from `public.services`
-- Customer submits manual UPI top-up request with UTR/reference
-- Customer can view their own top-up request history
-- No Razorpay integration
-- No automatic wallet crediting
-- No live GCSMM order submission
+## Live pages
 
-## Important setup
-1. The database SQL was run in the Supabase SQL Editor in this project.
-2. In Supabase Authentication settings, configure the Site URL and allowed redirect URLs after choosing your hosting domain.
-3. If email confirmation is enabled, users must confirm their email before logging in.
-4. Use only the Supabase publishable key (or legacy anon key) in browser code. Never expose the `service_role` or secret key.
-5. In Supabase Authentication > Policies, keep RLS enabled.
+- Storefront: https://thundermighty24.github.io/followbulk/
+- Customer panel: https://thundermighty24.github.io/followbulk/customer.html
+- Admin panel: https://thundermighty24.github.io/followbulk/admin.html
 
-## Run locally
-Open `index.html` in a modern browser. For best results use a static local server or free static hosting. The Supabase JS library is loaded from jsDelivr, so an internet connection is needed.
+## Current application features
 
-## Current limitations — do not treat as production-ready
-- Service catalogue stays empty until an admin-only server-side sync inserts provider services.
-- No customer order submission is enabled yet. Before enabling it, implement server-side wallet balance checks/reservation, idempotency, provider order reconciliation and safe refunds.
-- The SQL setup currently has no secure admin provisioning workflow or admin dashboard.
-- UPI top-ups are only requests. Verify the actual bank/UPI receipt before approving or crediting any wallet.
-- Do not put GCSMM API credentials in browser code. Add them only as Supabase Edge Function secrets.
-- Configure Supabase Auth redirect URLs and test RLS before publishing publicly.
+- Customer sign-up/login and separate admin access
+- Customer service catalogue through a restricted catalogue RPC
+- Customer order submission through the server-side `gcsmm-place-order` Edge Function
+- Idempotency protection for unresolved order submissions
+- Customer order history and provider status refresh while the customer page is open
+- Admin pricing controls for default, category, and individual-service markups
+- UPI top-up requests with UTR reference; credits are posted only after an administrator verifies the actual payment
+- Duplicate UTR protection and wallet ledger reconciliation
+- Admin order review, including orders that need a provider reference checked against GCSMM
+- Admin stale-order monitoring
+- Customer-selectable dashboard themes
 
-## Next build steps
-1. Add secure admin provisioning and admin dashboard.
-2. Add private UPI QR/ID settings and proof upload with storage policies.
-3. Add GCSMM read-only catalogue/balance Edge Function, then controlled order processing only after wallet safeguards are implemented.
-4. Add order history/status updates and support tools.
+## Architecture and security
+
+- Browser code uses only the Supabase public/publishable key.
+- Never expose `SUPABASE_SERVICE_ROLE_KEY`, the GCSMM API key, or the order-status scheduler secret in browser code or public files.
+- Customer catalogue data and admin catalogue/pricing data are served through role-checked RPC functions.
+- Wallet credits require the admin approval path; a UTR/reference alone is not proof of payment.
+- Failed or ambiguous provider submissions must be reviewed before retrying. Never create a replacement order simply because the browser did not show a response.
+- The scheduled order-status worker is included in the repository but is **not active until its SQL migration, Edge Function deployment, secrets, and first manual GitHub Actions run are completed**.
+
+## Background order-status automation setup
+
+Follow the instructions in [ORDER-STATUS-AUTOMATION-SETUP.md](ORDER-STATUS-AUTOMATION-SETUP.md). It covers:
+
+1. Applying the database migration
+2. Deploying `gcsmm-order-status-cron` with JWT verification disabled and the private header secret configured
+3. Adding the required GitHub Actions repository secrets
+4. Manually running the workflow and checking its response
+
+The worker checks at most 10 existing provider-linked active orders per run. It does not place orders, cancel orders, issue refunds, or change wallet balances.
+
+## Before accepting public customers
+
+- Confirm Supabase Auth Site URL and allowed redirect URLs use the intended public domain.
+- Confirm at least one separate test customer and one admin login; never use an admin account for customer purchases.
+- Verify an actual UPI payment in the bank/UPI app before approving a top-up.
+- Reconcile each pending top-up against the wallet ledger.
+- Monitor provider-linked orders, missing provider references, stale statuses, and GCSMM balance/availability.
+- Publish clear Terms, Privacy, Refund/Delivery, and Support information before actively soliciting customers.
+- Review every catalogue item against the relevant social platform's rules and applicable law. Do not claim artificial likes, followers, views, or other engagement manipulation is platform-approved or risk-free.
+
+## Operational note
+
+A successful test order proves that the tested path worked once; it does not prove every failure, refund, provider timeout, payment dispute, concurrent order, or account-recovery scenario. Start with a small, controlled rollout and monitor every order and wallet movement.
