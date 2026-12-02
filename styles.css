@@ -938,6 +938,24 @@ body { background: #f6f7fb; }
   .customer-page .customer-order-details dl { grid-template-columns:1fr; }
 }
 
+/* Admin order-monitoring alerts */
+.admin-page #admin-provider-review-alert,
+.admin-page #admin-stale-order-alert {
+  display:block;
+  margin:12px 0;
+  padding:12px 14px;
+  border:1px solid rgba(255,184,77,.42);
+  border-radius:12px;
+  background:rgba(255,184,77,.10);
+  color:var(--ink);
+  font-size:13px;
+  line-height:1.55;
+}
+.admin-page #admin-provider-review-alert[hidden],
+.admin-page #admin-stale-order-alert[hidden] {
+  display:none;
+}
+
 /* Safety fallback: keep the signed-in customer dashboard visible after boot. */
 .customer-page #dashboard.view-active { display: block !important; }
 
