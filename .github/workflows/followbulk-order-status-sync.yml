@@ -1,0 +1,36 @@
+name: Followbulk order status sync
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: followbulk-order-status-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check GCSMM order statuses
+        env:
+          SUPABASE_URL: ${{ secrets.FOLLOWBULK_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FOLLOWBULK_SUPABASE_PUBLISHABLE_KEY }}
+          CRON_SECRET: ${{ secrets.FOLLOWBULK_ORDER_STATUS_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "Missing FOLLOWBULK_SUPABASE_URL"; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Missing FOLLOWBULK_SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          test -n "$CRON_SECRET" || { echo "Missing FOLLOWBULK_ORDER_STATUS_CRON_SECRET"; exit 1; }
+
+          curl --silent --show-error --fail-with-body --max-time 120 \
+            --request POST "$SUPABASE_URL/functions/v1/gcsmm-order-status-cron" \
+            --header "Content-Type: application/json" \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            --header "x-followbulk-cron-secret: $CRON_SECRET" \
+            --data '{}'
