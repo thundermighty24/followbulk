@@ -1933,6 +1933,18 @@ function orderNeedsProviderReview(order) {
   return !order.provider_order_id && ["pending", "processing", "in_progress"].includes(status);
 }
 
+const ADMIN_ORDER_STALE_AFTER_MS = 30 * 60 * 1000;
+
+function orderNeedsStatusCheck(order, now = Date.now()) {
+  const status = String(order.status || "pending").toLowerCase();
+  if (!order.provider_order_id || !["pending", "processing", "in_progress"].includes(status)) {
+    return false;
+  }
+
+  const lastUpdatedAt = Date.parse(order.updated_at || order.created_at || "");
+  return Number.isFinite(lastUpdatedAt) && (now - lastUpdatedAt) >= ADMIN_ORDER_STALE_AFTER_MS;
+}
+
 function renderAdminOrders() {
   const holder = $("admin-order-list");
   if (!holder) return;
@@ -1947,6 +1959,7 @@ function renderAdminOrders() {
     ].join(" ").toLowerCase();
     const statusMatches = statusFilter === "all"
       || (statusFilter === "needs_provider_review" && orderNeedsProviderReview(order))
+      || (statusFilter === "needs_status_check" && orderNeedsStatusCheck(order))
       || status === statusFilter;
     return statusMatches && (!query || haystack.includes(query));
   });
@@ -1968,11 +1981,13 @@ function renderAdminOrders() {
     const status = String(order.status || "pending").toLowerCase();
     const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
     const providerReview = orderNeedsProviderReview(order);
+    const staleStatus = orderNeedsStatusCheck(order);
     return `
       <div class="admin-list-row">
         <div>
           <strong>${escapeHTML(order.service_name || "Service")}</strong>
           ${providerReview ? '<small class="warning">Provider reference missing. Check the GCSMM dashboard before attempting a resubmission or refund.</small><button class="btn btn-small attach-provider-id" type="button" data-id="' + escapeHTML(order.id) + '">Attach verified GCSMM ID</button>' : ""}
+          ${staleStatus ? '<small class="warning">Status has not updated for 30+ minutes. Check this order in GCSMM; do not resubmit it based only on this alert.</small>' : ""}
           <small>Customer: ${escapeHTML(profile.full_name || profile.email || "Unknown")}</small>
           <small>Email: ${escapeHTML(profile.email || "Unavailable")}</small>
           <small>Order: ${escapeHTML(order.id || "—")}</small>
@@ -1983,6 +1998,7 @@ function renderAdminOrders() {
           <small>Start count: ${escapeHTML(order.start_count ?? "—")}</small>
           <small>Remaining: ${escapeHTML(order.remains ?? "—")}</small>
           <small>Created: ${formatDate(order.created_at)}</small>
+          <small>Last updated: ${formatDate(order.updated_at || order.created_at)}</small>
         </div>
         <span class="request-status ${safeStatus}">${escapeHTML(status)}</span>
       </div>
@@ -2075,7 +2091,7 @@ async function loadAdminOrders() {
   try {
     const { data: orders, error } = await client
       .from("orders")
-      .select("id,user_id,provider_order_id,service_name,target_url,quantity,charge,status,start_count,remains,created_at")
+      .select("id,user_id,provider_order_id,service_name,target_url,quantity,charge,status,start_count,remains,created_at,updated_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) throw error;
@@ -2094,6 +2110,15 @@ async function loadAdminOrders() {
       providerReviewAlert.hidden = providerReviewCount === 0;
       providerReviewAlert.textContent = providerReviewCount
         ? `${providerReviewCount} of the latest ${adminOrderRows.length} orders have no provider reference and are awaiting review. Check GCSMM manually before taking action.`
+        : "";
+    }
+
+    const staleStatusCount = adminOrderRows.filter(orderNeedsStatusCheck).length;
+    const staleStatusAlert = $("admin-stale-order-alert");
+    if (staleStatusAlert) {
+      staleStatusAlert.hidden = staleStatusCount === 0;
+      staleStatusAlert.textContent = staleStatusCount
+        ? `${staleStatusCount} active provider-linked orders among the latest ${adminOrderRows.length} have not updated for at least 30 minutes. Use the GCSMM dashboard to verify status; this alert does not mean an order failed.`
         : "";
     }
     const sales = adminOrderRows.reduce((sum, order) => sum + (Number(order.charge) || 0), 0);
