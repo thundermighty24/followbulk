@@ -780,6 +780,7 @@ function renderServices() {
 
     const searchable = [
       service.id,
+      service.provider_service_id,
       service.name,
       service.category,
       service.description,
