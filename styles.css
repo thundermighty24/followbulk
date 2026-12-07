@@ -964,3 +964,78 @@ body { background: #f6f7fb; }
 .customer-page #how .steps article { color: #172033; }
 .customer-page #how .steps article h3 { color: #172033; }
 .customer-page #how .steps article p { color: #526078; }
+
+
+/* FOLLOWBULK UX POLISH — accessible focus, touch targets and calmer motion */
+:where(button, a, input, select, textarea, summary) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--fb-accent-2, var(--purple)) 72%, white);
+  outline-offset: 3px;
+}
+@media (hover:hover) and (pointer:fine) {
+  .customer-page .stat-card,
+  .admin-page .dash-card,
+  .customer-page .customer-order-item {
+    transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .customer-page .stat-card:hover,
+  .admin-page .dash-card:hover,
+  .customer-page .customer-order-item:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(20,28,58,.09);
+  }
+}
+.customer-page .customer-order-item,
+.admin-page .admin-finance-row {
+  overflow-wrap: anywhere;
+}
+.customer-page :where(input, select, button),
+.admin-page :where(input, select, button) {
+  scroll-margin-top: 90px;
+}
+@media (max-width:760px) {
+  .admin-page .admin-stats {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 10px;
+  }
+  .admin-page .admin-stats .dash-card {
+    min-width: 0;
+    padding: 16px;
+  }
+  .admin-page .admin-stats .dash-card h3 {
+    overflow-wrap: anywhere;
+    font-size: clamp(19px,5vw,25px);
+  }
+  .admin-page .admin-quick-nav {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .customer-page .customer-order-toolbar select {
+    min-height: 42px;
+    max-width: 60%;
+  }
+  .customer-page .quick-actions .btn,
+  .admin-page .admin-quick-link {
+    min-height: 46px;
+  }
+}
+@media (max-width:360px) {
+  .admin-page .admin-stats {
+    grid-template-columns: 1fr;
+  }
+  .customer-page .quick-actions {
+    grid-template-columns: 1fr;
+  }
+  .customer-page .quick-actions .btn:first-child {
+    grid-column: auto;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
