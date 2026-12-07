@@ -1,35 +1,46 @@
 # Followbulk background order-status automation
 
-This worker checks existing, provider-linked orders only. It does not create/resubmit orders, cancel orders, refund wallets, or approve top-ups.
+## Current production state
 
-## Before enabling
+The production scheduler is a Supabase `pg_cron` job named `followbulk-order-status-every-10-minutes`. It is active and runs every 10 minutes (`*/10 * * * *`), calling the `gcsmm-order-status-cron` Edge Function.
 
-1. Apply `supabase/migrations/20261202_order_status_background_tracking.sql` in the Followbulk Supabase SQL Editor.
-2. Deploy `supabase/functions/gcsmm-order-status-cron/index.ts` as an Edge Function named `gcsmm-order-status-cron`.
-3. In that function's settings, set **Verify JWT** to **OFF**. The function authenticates its own private `x-followbulk-cron-secret` header before using the service-role key.
-4. Confirm the function has the existing server secrets `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `GCSMM_API_KEY`.
-5. Create a new random 32-byte hex secret in Supabase SQL Editor:
-   `SELECT encode(gen_random_bytes(32), 'hex') AS order_status_cron_secret;`
-   Copy it directly from the SQL result. Do not paste it in chat, source files, screenshots, or commit history.
-6. Add that same value as an Edge Function secret named `ORDER_STATUS_CRON_SECRET`.
-7. In GitHub repository Settings → Secrets and variables → Actions, add:
-   - `FOLLOWBULK_SUPABASE_URL`: the Supabase project URL
-   - `FOLLOWBULK_SUPABASE_PUBLISHABLE_KEY`: the project's publishable/anon public key
-   - `FOLLOWBULK_ORDER_STATUS_CRON_SECRET`: the same random secret from step 5
-8. Run the workflow once from Actions → Followbulk order status sync → Run workflow. Check the response has `success: true`.
+The cron request reads `order_status_cron_secret` from Supabase Vault and sends it in the private `x-followbulk-cron-secret` header. The Edge Function has platform JWT verification disabled intentionally and validates that private header itself before using server-side credentials.
 
-## Schedule and limits
+The separate GitHub Actions workflow at `.github/workflows/followbulk-order-status-sync.yml` is manual-only (`workflow_dispatch`). It is not the production scheduler.
 
-GitHub Actions is scheduled at minutes 7, 17, 27, 37, 47, and 57 of each hour (UTC). It is best-effort; GitHub may delay scheduled starts. Each run claims at most 10 eligible orders sequentially. A claimed order is eligible again after 10 minutes if it is still active. Customer-page refresh remains available separately.
+## Worker limits and safety
 
-## Safety properties
+- Checks only existing orders with a nonblank GCSMM provider order ID and status pending, processing, or in_progress.
+- Claims at most 10 eligible orders per run.
+- Uses row locks with `SKIP LOCKED` and a 10-minute retry cooldown to reduce duplicate concurrent polling.
+- Applies updates only when the order/user/provider reference and original update snapshot still match.
+- Does not create or resubmit orders, cancel orders, approve wallet top-ups, issue wallet refunds, or change wallet balances.
+- Customer-page status refresh remains separately available while the customer is signed in.
 
-- Only orders with a nonblank GCSMM provider order ID and status pending/processing/in_progress are checked.
-- Claiming uses row locks with SKIP LOCKED and a 10-minute cooldown to avoid duplicate concurrent polling.
-- Updates are constrained by order ID, user ID, provider order ID, original updated_at snapshot, and active status. If another actor changed the order while the provider request was in flight, the worker skips that update.
-- Only order status, start_count, remains, and updated_at may be changed. Wallet balances and ledger entries are never touched.
-- The service-role key and cron secret stay server-side/GitHub Secrets. Never add either to the browser app or a public repository file.
+## Operational checks
 
-## Important
+In Supabase SQL Editor, inspect the scheduler with:
 
-This automation is an operational convenience, not a guarantee of instant status updates or a launch certification. Keep monitoring GCSMM, wallet reconciliation, failed orders, and customer support.
+```sql
+select jobid, jobname, schedule, active
+from cron.job
+where jobname = 'followbulk-order-status-every-10-minutes';
+```
+
+Inspect recent scheduler invocations with:
+
+```sql
+select jobid, status, start_time, end_time, return_message
+from cron.job_run_details
+where jobid = 2
+order by start_time desc
+limit 10;
+```
+
+A successful scheduler invocation confirms that the scheduled SQL ran; it is not by itself proof that every provider order was updated. Continue monitoring Edge Function responses, stale orders, missing provider references, GCSMM availability, and wallet reconciliation.
+
+## Secrets
+
+Keep `SUPABASE_SERVICE_ROLE_KEY`, `GCSMM_API_KEY`, and `ORDER_STATUS_CRON_SECRET` server-side. The cron secret is stored in Supabase Vault and Edge Function secrets. Never place secrets in browser code, public repository files, screenshots, or chat.
+
+The manual GitHub Actions fallback requires the repository secrets documented in its workflow. Keep that workflow manual-only unless the production scheduling design is deliberately changed and reviewed.
