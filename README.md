@@ -31,16 +31,11 @@ Followbulk is a customer/admin SMM reseller panel built with a static GitHub Pag
 - Failed or ambiguous provider submissions must be reviewed before retrying. Never create a replacement order simply because the browser did not show a response.
 - The scheduled order-status worker is included in the repository but is **not active until its SQL migration, Edge Function deployment, secrets, and first manual GitHub Actions run are completed**.
 
-## Background order-status automation setup
+## Background order-status automation
 
-Follow the instructions in [ORDER-STATUS-AUTOMATION-SETUP.md](ORDER-STATUS-AUTOMATION-SETUP.md). It covers:
+The production Supabase `pg_cron` job `followbulk-order-status-every-10-minutes` is active and invokes `gcsmm-order-status-cron` every 10 minutes using a private secret stored in Supabase Vault. The GitHub Actions workflow is manual-only (`workflow_dispatch`) and is not the production scheduler. The worker checks at most 10 existing provider-linked active orders per run. It does not place orders, cancel orders, issue refunds, or change wallet balances.
 
-1. Applying the database migration
-2. Deploying `gcsmm-order-status-cron` with JWT verification disabled and the private header secret configured
-3. Adding the required GitHub Actions repository secrets
-4. Manually running the workflow and checking its response
-
-The worker checks at most 10 existing provider-linked active orders per run. It does not place orders, cancel orders, issue refunds, or change wallet balances.
+See [ORDER-STATUS-AUTOMATION-SETUP.md](ORDER-STATUS-AUTOMATION-SETUP.md) for the current deployment notes and safe manual fallback.
 
 ## Before accepting public customers
 
