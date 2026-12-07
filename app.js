@@ -770,6 +770,7 @@ function renderServices() {
     const serviceCategory = detectCategory(service);
 
     const searchable = [
+      service.id,
       service.name,
       service.category,
       service.description,
