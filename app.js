@@ -2144,8 +2144,31 @@ async function loadAdminOrders() {
         ? `${staleStatusCount} active provider-linked orders among the latest ${adminOrderRows.length} have not updated for at least 30 minutes. Use the GCSMM dashboard to verify status; this alert does not mean an order failed.`
         : "";
     }
-    const sales = adminOrderRows.reduce((sum, order) => sum + (Number(order.charge) || 0), 0);
-    const completed = adminOrderRows.filter(order => String(order.status || "").toLowerCase() === "completed").length;
+    // Calculate net sales after recorded customer refunds for these latest orders.
+    // Refund ledger amounts are customer-side INR credits, not provider API charge values.
+    const orderIds = adminOrderRows.map(order => order.id).filter(Boolean);
+    let refundTotals = new Map();
+    if (orderIds.length) {
+      const { data: refundRows, error: refundError } = await client
+        .from("wallet_ledger")
+        .select("reference_id,amount")
+        .eq("reference_type", "order")
+        .eq("entry_type", "refund")
+        .in("reference_id", orderIds.map(String));
+      if (refundError) throw refundError;
+      (refundRows || []).forEach(row => {
+        const key = String(row.reference_id);
+        refundTotals.set(key, (refundTotals.get(key) || 0) + (Number(row.amount) || 0));
+      });
+    }
+    const sales = adminOrderRows.reduce((sum, order) => {
+      const gross = Number(order.charge) || 0;
+      const refunded = refundTotals.get(String(order.id)) || 0;
+      return sum + Math.max(0, gross - refunded);
+    }, 0);
+    const completed = adminOrderRows.filter(order =>
+      ["completed", "complete", "success", "successful"].includes(String(order.status || "").toLowerCase())
+    ).length;
     if ($("admin-recent-sales")) $("admin-recent-sales").textContent = formatRupees(sales);
     if ($("admin-recent-completed")) $("admin-recent-completed").textContent = String(completed);
     renderAdminOrders();
