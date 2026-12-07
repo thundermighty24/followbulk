@@ -259,7 +259,7 @@ async function refreshCustomerOrderStatuses(options = {}) {
     // Automatic checks are limited to five orders per cycle; manual refresh allows ten.
     const activeOrders = customerOrderRows
       .filter(order => {
-        const status = String(order.status || "").toLowerCase();
+        const status = normalizeCustomerOrderStatus(order.status);
         return Boolean(order.provider_order_id) &&
           ["pending", "processing", "in_progress"].includes(status);
       })
@@ -1962,14 +1962,14 @@ async function loadAdminCustomers() {
 /* ADMIN ORDERS */
 
 function orderNeedsProviderReview(order) {
-  const status = String(order.status || "pending").toLowerCase();
+  const status = normalizeCustomerOrderStatus(order.status);
   return !order.provider_order_id && ["pending", "processing", "in_progress"].includes(status);
 }
 
 const ADMIN_ORDER_STALE_AFTER_MS = 30 * 60 * 1000;
 
 function orderNeedsStatusCheck(order, now = Date.now()) {
-  const status = String(order.status || "pending").toLowerCase();
+  const status = normalizeCustomerOrderStatus(order.status);
   if (!order.provider_order_id || !["pending", "processing", "in_progress"].includes(status)) {
     return false;
   }
@@ -1985,7 +1985,7 @@ function renderAdminOrders() {
   const statusFilter = String($("admin-order-status-filter")?.value || "all").toLowerCase();
   const filtered = adminOrderRows.filter(order => {
     const profile = order._profile || {};
-    const status = String(order.status || "pending").toLowerCase();
+    const status = normalizeCustomerOrderStatus(order.status);
     const haystack = [
       order.id, order.provider_order_id, order.service_name, order.target_url,
       order.quantity, order.charge, profile.full_name, profile.email
@@ -2011,8 +2011,8 @@ function renderAdminOrders() {
   holder.className = "";
   holder.innerHTML = filtered.map(order => {
     const profile = order._profile || {};
-    const status = String(order.status || "pending").toLowerCase();
-    const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
+    const status = normalizeCustomerOrderStatus(order.status);
+    const safeStatus = status;
     const providerReview = orderNeedsProviderReview(order);
     const staleStatus = orderNeedsStatusCheck(order);
     return `
