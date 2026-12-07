@@ -160,6 +160,16 @@ function showCustomerView(view, scroll = true) {
   $("main-nav")?.classList.remove("menu-open");
   $("menu-toggle")?.setAttribute("aria-expanded", "false");
 }
+function normalizeCustomerOrderStatus(value) {
+  const status = String(value || "pending").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  if (["complete", "success", "successful"].includes(status)) return "completed";
+  if (["cancel", "canceled"].includes(status)) return "cancelled";
+  if (status === "inprogress") return "in_progress";
+  return ["pending", "processing", "in_progress", "completed", "partial", "cancelled", "failed", "refunded"].includes(status)
+    ? status
+    : "pending";
+}
+
 function renderCustomerOrderHistory() {
   const holder = $("customer-orders");
   const filter = $("customer-order-status-filter");
@@ -168,7 +178,7 @@ function renderCustomerOrderHistory() {
   const selectedStatus = filter?.value || "all";
   const rows = selectedStatus === "all"
     ? customerOrderRows
-    : customerOrderRows.filter(order => String(order.status || "pending").toLowerCase() === selectedStatus);
+    : customerOrderRows.filter(order => normalizeCustomerOrderStatus(order.status) === selectedStatus);
 
   if (!customerOrderRows.length) {
     holder.className = "empty";
@@ -183,8 +193,7 @@ function renderCustomerOrderHistory() {
 
   holder.className = "customer-order-list";
   holder.innerHTML = rows.map(order => {
-    const status = String(order.status || "pending").toLowerCase();
-    const safeStatus = ["pending","processing","in_progress","completed","partial","cancelled","failed"].includes(status) ? status : "pending";
+    const safeStatus = normalizeCustomerOrderStatus(order.status);
     const orderRef = String(order.id || "").slice(0, 8).toUpperCase();
     const targetUrl = String(order.target_url || "");
     const safeTargetUrl = (targetUrl.toLowerCase().startsWith("https://") || targetUrl.toLowerCase().startsWith("http://")) ? targetUrl : "";
