@@ -2713,6 +2713,19 @@ function setupEvents() {
   on("order-quantity", "change", updateOrderEstimate);
   on("services-list", "click", event => { const button = event.target.closest(".select-service"); if (button) selectService(button.dataset.id); });
   on("refresh-services", "click", loadServices);
+  on("service-search", "input", renderServices);
+  on("platform-filter", "change", () => {
+    updateCategoryOptions();
+    renderServices();
+  });
+  on("category-filter", "change", renderServices);
+  on("clear-service-filters", "click", () => {
+    if ($("service-search")) $("service-search").value = "";
+    if ($("platform-filter")) $("platform-filter").value = "all";
+    updateCategoryOptions();
+    if ($("category-filter")) $("category-filter").value = "all";
+    renderServices();
+  });
   on("refresh-customer-orders", "click", refreshCustomerOrderStatuses);
   on("customer-order-status-filter", "change", renderCustomerOrderHistory);
   on("menu-toggle", "click", () => {
