@@ -139,7 +139,6 @@ function showCustomerView(view, scroll = true) {
     dashboard: $("dashboard"),
     services: $("services"),
     order: $("order-now"),
-    appearance: $("appearance"),
     how: $("how"),
     support: $("support")
   };
