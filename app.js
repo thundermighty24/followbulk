@@ -1438,29 +1438,35 @@ async function loadAdminWalletRequests() {
   const holder = $("admin-wallet-list");
 
   try {
-    const { data, error } = await client
-      .from("wallet_requests")
-      .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
-      .order("created_at", { ascending: false })
-      .limit(100);
+    const [pendingRequests, recentReviewedRequests] = await Promise.all([
+      fetchAllAdminRows(() => client.from("wallet_requests")
+        .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false }).order("id", { ascending: true })),
+      fetchAllAdminRows(() => client.from("wallet_requests")
+        .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
+        .neq("status", "pending")
+        .order("created_at", { ascending: false }).order("id", { ascending: true })
+        .limit(100))
+    ]);
+    const data = [...pendingRequests, ...recentReviewedRequests]
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-    if (error) throw error;
-
-    if (!data?.length) {
+    if (!data.length) {
       holder.textContent = "No wallet requests found.";
       return;
     }
 
     const userIds = [...new Set(data.map(item => item.user_id))];
 
-    const { data: profiles, error: profileError } = await client
-      .from("profiles")
-      .select("id,email,full_name")
-      .in("id", userIds);
-
-    if (profileError) throw profileError;
-
-    const profileMap = new Map((profiles || []).map(profile => [profile.id, profile]));
+    let profiles = [];
+    for (let index = 0; index < userIds.length; index += 200) {
+      const idBatch = userIds.slice(index, index + 200);
+      const profileBatch = await fetchAllAdminRows(() => client.from("profiles")
+        .select("id,email,full_name").in("id", idBatch).order("id", { ascending: true }));
+      profiles.push(...profileBatch);
+    }
+    const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
 
     holder.innerHTML = data.map(request => {
       const profile = profileMap.get(request.user_id) || {};
