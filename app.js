@@ -1563,27 +1563,13 @@ async function rejectWalletRequest(requestId) {
   setMessage("admin-message", "Processing rejection...");
 
   try {
-    const { data, error } = await client
-      .from("wallet_requests")
-      .update({
-        status: "rejected",
-        admin_note: note.trim(),
-        reviewed_by: currentUser.id,
-        reviewed_at: new Date().toISOString()
-      })
-      .eq("id", requestId)
-      .eq("status", "pending")
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await client.rpc("reject_wallet_request", {
+      p_request_id: requestId,
+      p_admin_note: note.trim()
+    });
 
     if (error) throw error;
-
-    if (!data) {
-      showToast("This request was already reviewed or is no longer pending.");
-      setMessage("admin-message", "No changes made. Refresh the wallet requests and check the current status.");
-      await Promise.all([loadAdminWalletRequests(), loadAdminStats()]);
-      return;
-    }
+    if (!data) throw new Error("The database did not confirm the rejection.");
 
     showToast("Wallet request rejected.");
     setMessage("admin-message", "Request rejected.", "success");
