@@ -1443,11 +1443,15 @@ async function loadAdminWalletRequests() {
         .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
         .eq("status", "pending")
         .order("created_at", { ascending: false }).order("id", { ascending: true })),
-      fetchAllAdminRows(() => client.from("wallet_requests")
-        .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
-        .neq("status", "pending")
-        .order("created_at", { ascending: false }).order("id", { ascending: true })
-        .limit(100))
+      (async () => {
+        const result = await client.from("wallet_requests")
+          .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
+          .neq("status", "pending")
+          .order("created_at", { ascending: false }).order("id", { ascending: true })
+          .range(0, 99);
+        if (result.error) throw result.error;
+        return result.data || [];
+      })()
     ]);
     const data = [...pendingRequests, ...recentReviewedRequests]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
