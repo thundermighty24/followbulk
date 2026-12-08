@@ -1056,3 +1056,69 @@ body { background: #f6f7fb; }
     transition-duration: .01ms !important;
   }
 }
+
+/* FOLLOWBULK CUSTOMER THEME CONTRAST PASS — keep all text readable in every theme */
+.customer-page .theme-card strong,
+.customer-page .theme-card small,
+.customer-page .theme-card .theme-action { color:var(--fb-text) !important; }
+.customer-page .theme-card small { color:var(--fb-muted) !important; }
+.customer-page .theme-action { color:var(--fb-accent) !important; }
+.customer-page .menu-panel a,
+.customer-page .menu-panel a:hover { color:var(--fb-text) !important; }
+.customer-page .finder-heading strong,
+.customer-page .order-service-finder label,
+.customer-page .order-preview label,
+.customer-page .catalogue-summary,
+.customer-page .catalogue-note,
+.customer-page .finder-heading span,
+.customer-page .finder-tip { color:var(--fb-text) !important; }
+.customer-page .service-card,
+.customer-page .service-item,
+.customer-page .service-row,
+.customer-page #services-list article,
+.customer-page #services-list,
+.customer-page #services-list * { color:var(--fb-text) !important; }
+.customer-page #services-list .btn,
+.customer-page #services-list button,
+.customer-page .btn,
+.customer-page .support-step { color:#fff !important; }
+.customer-page .order-preview-grid span { color:var(--fb-muted) !important; }
+.customer-page .order-preview-grid strong { color:var(--fb-text) !important; }
+.customer-page .support-guide-card { color:var(--fb-text) !important; }
+.customer-page .support-guide-card h3,
+.customer-page .support-guide-card p,
+.customer-page .support-guide-card li { color:var(--fb-text) !important; }
+.customer-page .stat-card,
+.customer-page .dash-card,
+.customer-page .order-preview,
+.customer-page .support-note,
+.customer-page .support-guide-card,
+.customer-page .theme-card { color:var(--fb-text); }
+.customer-page .stat-card small,
+.customer-page .dash-card p,
+.customer-page .support-note,
+.customer-page .support-guide-card p,
+.customer-page .support-guide-card li { color:var(--fb-muted) !important; }
+.customer-page input,
+.customer-page select,
+.customer-page textarea { color:var(--fb-text) !important; }
+.customer-page input::placeholder,
+.customer-page textarea::placeholder { color:var(--fb-muted) !important; opacity:.9; }
+.customer-page[data-theme="arctic"] .menu-panel a:hover { background:#dceaf7; }
+.customer-page[data-theme="arctic"] .service-card,
+.customer-page[data-theme="arctic"] .service-item,
+.customer-page[data-theme="arctic"] .service-row,
+.customer-page[data-theme="arctic"] #services-list article { color:#17263a !important; }
+.customer-page[data-theme="arctic"] #services-list,
+.customer-page[data-theme="arctic"] #services-list * { color:#17263a !important; }
+.customer-page[data-theme="arctic"] #services-list .btn,
+.customer-page[data-theme="arctic"] #services-list button,
+.customer-page[data-theme="arctic"] .btn { color:#fff !important; }
+.customer-page[data-theme="arctic"] .support-guide-card { background:linear-gradient(145deg,#fff,#e3edf7); }
+.customer-page[data-theme="arctic"] .support-guide-card h3,
+.customer-page[data-theme="arctic"] .support-guide-card p,
+.customer-page[data-theme="arctic"] .support-guide-card li { color:#263c54 !important; }
+.customer-page[data-theme="arctic"] .theme-card strong,
+.customer-page[data-theme="arctic"] .theme-card .theme-action { color:#17263a !important; }
+.customer-page[data-theme="arctic"] .theme-card small { color:#52677f !important; }
+
