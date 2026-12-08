@@ -1756,7 +1756,7 @@ function renderAdminCustomers() {
     [profile.full_name, profile.email, profile.id].join(" ").toLowerCase().includes(query)
   );
   const count = $("admin-customer-result-count");
-  if (count) count.textContent = `Showing ${filtered.length} of ${adminCustomerRows.length} customer accounts. Order totals reflect the latest 1,000 orders loaded across the panel.`;
+  if (count) count.textContent = `Showing ${filtered.length} of ${adminCustomerRows.length} customer accounts. Order totals reflect the full order history loaded in batches.`;
   if (!adminCustomerRows.length) {
     holder.className = "empty";
     holder.textContent = "No customer accounts found.";
@@ -2166,7 +2166,7 @@ async function loadAdminOrders() {
     if (providerReviewAlert) {
       providerReviewAlert.hidden = providerReviewCount === 0;
       providerReviewAlert.textContent = providerReviewCount
-        ? `${providerReviewCount} of the latest ${adminOrderRows.length} orders have no provider reference and are awaiting review. Check GCSMM manually before taking action.`
+        ? `${providerReviewCount} of ${adminOrderRows.length} loaded orders have no provider reference and are awaiting review. Check GCSMM manually before taking action.`
         : "";
     }
 
@@ -2175,10 +2175,10 @@ async function loadAdminOrders() {
     if (staleStatusAlert) {
       staleStatusAlert.hidden = staleStatusCount === 0;
       staleStatusAlert.textContent = staleStatusCount
-        ? `${staleStatusCount} active provider-linked orders among the latest ${adminOrderRows.length} have not updated for at least 30 minutes. Use the GCSMM dashboard to verify status; this alert does not mean an order failed.`
+        ? `${staleStatusCount} active provider-linked orders among ${adminOrderRows.length} loaded orders have not updated for at least 30 minutes. Use the GCSMM dashboard to verify status; this alert does not mean an order failed.`
         : "";
     }
-    // Calculate net sales after recorded customer refunds for these latest orders.
+    // Calculate net sales after recorded customer refunds across the loaded order history.
     // Refund ledger amounts are customer-side INR credits, not provider API charge values.
     const orderIds = adminOrderRows.map(order => order.id).filter(Boolean);
     let refundTotals = new Map();
