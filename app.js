@@ -1654,7 +1654,7 @@ function renderAdminWalletLedger() {
     return (typeFilter === "all" || type === typeFilter) && (!query || haystack.includes(query));
   });
   const count = $("admin-ledger-result-count");
-  if (count) count.textContent = "Showing " + rows.length + " of " + adminWalletLedgerRows.length + " ledger entries (up to 2,000 loaded).";
+  if (count) count.textContent = "Showing " + rows.length + " of " + adminWalletLedgerRows.length + " ledger entries.";
   if (!rows.length) {
     holder.className = "empty";
     holder.textContent = adminWalletLedgerRows.length ? "No ledger entries match these filters." : "No wallet ledger entries found.";
@@ -1687,28 +1687,29 @@ async function loadAdminTransactions() {
   if (ledgerHolder) ledgerHolder.textContent = "Loading wallet ledger...";
   setMessage("admin-transaction-message", "Reading wallet records. No balances will be changed.");
   try {
-    const [profileResult, requestResult, ledgerResult] = await Promise.all([
-      client.from("profiles").select("id,email,full_name,role"),
-      client.from("wallet_requests").select("id,user_id,amount,utr_reference,status,created_at,admin_note").order("created_at", { ascending: false }).limit(1000),
-      client.from("wallet_ledger").select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at").order("created_at", { ascending: false }).limit(2000)
+    const [financeProfiles, walletRequests, financeLedger] = await Promise.all([
+      fetchAllAdminRows(() => client.from("profiles").select("id,email,full_name,role")
+        .order("id", { ascending: true })),
+      fetchAllAdminRows(() => client.from("wallet_requests")
+        .select("id,user_id,amount,utr_reference,status,created_at,admin_note")
+        .order("created_at", { ascending: false }).order("id", { ascending: true })),
+      fetchAllAdminRows(() => client.from("wallet_ledger")
+        .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
+        .order("created_at", { ascending: false }).order("id", { ascending: true }))
     ]);
-    if (profileResult.error) throw profileResult.error;
-    if (requestResult.error) throw requestResult.error;
-    if (ledgerResult.error) throw ledgerResult.error;
-    adminFinanceProfiles = new Map((profileResult.data || []).map(profile => [profile.id, profile]));
-    adminWalletLedgerRows = ledgerResult.data || [];
-    const walletRequests = requestResult.data || [];
+    adminFinanceProfiles = new Map(financeProfiles.map(profile => [profile.id, profile]));
+    adminWalletLedgerRows = financeLedger;
     const requestIds = walletRequests.map(request => request.id);
     let topupCreditRows = [];
-    if (requestIds.length) {
-      const topupCreditResult = await client.from("wallet_ledger")
+    for (let index = 0; index < requestIds.length; index += 200) {
+      const requestIdBatch = requestIds.slice(index, index + 200);
+      const creditBatch = await fetchAllAdminRows(() => client.from("wallet_ledger")
         .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
-        .in("reference_id", requestIds)
+        .in("reference_id", requestIdBatch)
         .eq("reference_type", "wallet_request")
         .eq("entry_type", "credit")
-        .limit(3000);
-      if (topupCreditResult.error) throw topupCreditResult.error;
-      topupCreditRows = topupCreditResult.data || [];
+        .order("created_at", { ascending: false }).order("id", { ascending: true }));
+      topupCreditRows.push(...creditBatch);
     }
     adminTopupReconciliationRows = walletRequests.map(request =>
       getTopupReconciliation(request, topupCreditRows)
@@ -1722,7 +1723,7 @@ async function loadAdminTransactions() {
     if ($("admin-reconcile-issues")) $("admin-reconcile-issues").textContent = issues.toLocaleString("en-IN");
     renderAdminTopupReconciliation();
     renderAdminWalletLedger();
-    setMessage("admin-transaction-message", "Records loaded read-only. Reconciliation compares request IDs, customer IDs and exact amounts.", "success");
+    setMessage("admin-transaction-message", "All available finance records loaded in batches. Reconciliation compares request IDs, customer IDs and exact amounts. Read-only; no balances changed.", "success");
   } catch (error) {
     if (reconciliationHolder) {
       reconciliationHolder.className = "empty";
