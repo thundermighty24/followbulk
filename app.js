@@ -638,7 +638,7 @@ function renderOrderServiceOptions(previous = "") {
   const type = $("order-type-filter")?.value || "all";
   const search = ($("order-service-search")?.value || "").trim().toLowerCase();
   const filtered = services.filter(service => {
-    const searchable = `${service.id} ${service.provider_service_id || ""} ${service.name || ""} ${service.category || ""} ${service.description || ""}`.toLowerCase();
+    const searchable = `${service.id} ${service.name || ""} ${service.category || ""} ${service.description || ""}`.toLowerCase();
     return (platform === "all" || detectPlatform(service) === platform)
       && (category === "all" || detectCategory(service) === category)
       && (type === "all" || inferOrderServiceType(service) === type)
@@ -779,7 +779,6 @@ function renderServices() {
 
     const searchable = [
       service.id,
-      service.provider_service_id,
       service.name,
       service.category,
       service.description,
