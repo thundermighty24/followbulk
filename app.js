@@ -1747,7 +1747,7 @@ function renderAdminCustomers() {
     [profile.full_name, profile.email, profile.id].join(" ").toLowerCase().includes(query)
   );
   const count = $("admin-customer-result-count");
-  if (count) count.textContent = `Showing ${filtered.length} of ${adminCustomerRows.length} customer accounts.`;
+  if (count) count.textContent = `Showing ${filtered.length} of ${adminCustomerRows.length} customer accounts. Order totals reflect the latest 1,000 orders loaded across the panel.`;
   if (!adminCustomerRows.length) {
     holder.className = "empty";
     holder.textContent = "No customer accounts found.";
@@ -1781,7 +1781,7 @@ function renderAdminCustomers() {
           <div><strong>${stats.completed}</strong><small>Completed</small></div>
           <div><strong>${stats.pending}</strong><small>Active / pending</small></div>
           <div><strong>${stats.failed}</strong><small>Failed / cancelled / partial</small></div>
-          <div><strong>${formatRupees(stats.spend)}</strong><small>Recorded order spend</small></div>
+          <div><strong>${stats.spend === null ? "Unavailable" : formatRupees(stats.spend)}</strong><small>Net recorded order spend</small></div>
           <div><strong>${escapeHTML(walletBalance)}</strong><small>Current wallet balance</small></div>
         </div>
         <div class="admin-customer-wallet-note">
@@ -1836,6 +1836,26 @@ async function loadAdminCustomers() {
       if (!orderMap.has(order.user_id)) orderMap.set(order.user_id, []);
       orderMap.get(order.user_id).push(order);
     });
+
+    const customerOrderIds = (orderResult.data || []).map(order => order.id).filter(Boolean);
+    const refundTotals = new Map();
+    let refundsAvailable = true;
+    if (customerOrderIds.length) {
+      const refundResult = await client.from("wallet_ledger")
+        .select("reference_id,amount")
+        .eq("reference_type", "order")
+        .eq("entry_type", "refund")
+        .in("reference_id", customerOrderIds.map(String));
+      if (refundResult.error) {
+        refundsAvailable = false;
+        console.warn("Admin customer refund totals unavailable:", refundResult.error);
+      } else {
+        (refundResult.data || []).forEach(row => {
+          const key = String(row.reference_id);
+          refundTotals.set(key, (refundTotals.get(key) || 0) + (Number(row.amount) || 0));
+        });
+      }
+    }
 
     let ledgerRows = [];
     let pendingTopups = [];
@@ -1901,7 +1921,11 @@ async function loadAdminCustomers() {
           completed: statuses.filter(status => status === "completed").length,
           pending: statuses.filter(status => ["pending", "processing", "in_progress"].includes(status)).length,
           failed: statuses.filter(status => ["failed", "cancelled", "partial"].includes(status)).length,
-          spend: orders.reduce((sum, order) => sum + (Number(order.charge) || 0), 0),
+          spend: refundsAvailable ? orders.reduce((sum, order) => {
+            const gross = Number(order.charge) || 0;
+            const refunded = refundTotals.get(String(order.id)) || 0;
+            return sum + Math.max(0, gross - refunded);
+          }, 0) : null,
           orders
         },
         _wallet: {
