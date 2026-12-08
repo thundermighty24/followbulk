@@ -1394,14 +1394,12 @@ async function loadAdminDashboard() {
   if (!currentUser || !isAdmin) return;
 
   setLoading("admin-wallet-list", "Loading wallet requests...");
-  setLoading("admin-customer-list", "Loading customers...");
-  setLoading("admin-order-list", "Loading orders...");
 
+  // Load only the overview and wallet queue at sign-in.
+  // Customer and order histories are loaded when their workspaces are opened.
   await Promise.all([
     loadAdminStats(),
-    loadAdminWalletRequests(),
-    loadAdminCustomers(),
-    loadAdminOrders()
+    loadAdminWalletRequests()
   ]);
 }
 
@@ -2649,6 +2647,8 @@ function showAdminView(view, scroll = true) {
   $("menu-toggle")?.setAttribute("aria-expanded", "false");
   const target = view === "overview" ? $("admin-dashboard") : document.querySelector(`[data-admin-panel="${view}"]`);
   if (scroll && target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (view === "customers") loadAdminCustomers();
+  if (view === "orders") loadAdminOrders();
   if (view === "transactions") loadAdminTransactions();
 }
 
