@@ -23,6 +23,8 @@ const PENDING_ORDER_SESSION_KEY = "followbulk-pending-order-v1";
 let authMode = "login";
 let customerOrderRows = [];
 let adminOrderRows = [];
+let adminOrderPage = 0;
+const ADMIN_ORDER_PAGE_SIZE = 50;
 let adminCustomerRows = [];
 let adminFinanceProfiles = new Map();
 let adminTopupReconciliationRows = [];
@@ -2001,7 +2003,10 @@ function renderAdminOrders() {
     return statusMatches && (!query || haystack.includes(query));
   });
   const counter = $("admin-order-result-count");
-  if (counter) counter.textContent = `Showing ${filtered.length} of ${adminOrderRows.length} latest orders (up to 100 loaded).`;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_ORDER_PAGE_SIZE));
+  adminOrderPage = Math.min(adminOrderPage, totalPages - 1);
+  const pageRows = filtered.slice(adminOrderPage * ADMIN_ORDER_PAGE_SIZE, (adminOrderPage + 1) * ADMIN_ORDER_PAGE_SIZE);
+  if (counter) counter.textContent = `Showing ${filtered.length ? adminOrderPage * ADMIN_ORDER_PAGE_SIZE + 1 : 0}-${Math.min((adminOrderPage + 1) * ADMIN_ORDER_PAGE_SIZE, filtered.length)} of ${filtered.length} matching orders; ${adminOrderRows.length} total loaded.`;
   if (!adminOrderRows.length) {
     holder.className = "empty";
     holder.textContent = "No orders found.";
@@ -2013,7 +2018,7 @@ function renderAdminOrders() {
     return;
   }
   holder.className = "";
-  holder.innerHTML = filtered.map(order => {
+  holder.innerHTML = pageRows.map(order => {
     const profile = order._profile || {};
     const status = normalizeCustomerOrderStatus(order.status);
     const safeStatus = status;
@@ -2041,6 +2046,16 @@ function renderAdminOrders() {
       </div>
     `;
   }).join("");
+  const pager = document.createElement("div");
+  pager.className = "admin-order-pagination";
+  pager.innerHTML = `<button type="button" class="btn btn-small" data-order-page="prev" ${adminOrderPage === 0 ? "disabled" : ""}>Previous</button><span>Page ${adminOrderPage + 1} of ${totalPages}</span><button type="button" class="btn btn-small" data-order-page="next" ${adminOrderPage >= totalPages - 1 ? "disabled" : ""}>Next</button>`;
+  holder.appendChild(pager);
+  pager.querySelectorAll("[data-order-page]").forEach(button => {
+    button.addEventListener("click", () => {
+      adminOrderPage += button.dataset.orderPage === "next" ? 1 : -1;
+      renderAdminOrders();
+    });
+  });
 }
 
 async function attachVerifiedProviderOrderId(orderId) {
@@ -2126,21 +2141,20 @@ async function loadAdminOrders() {
   if (!holder) return;
   holder.textContent = "Loading orders...";
   try {
-    const { data: orders, error } = await client
-      .from("orders")
+    const orders = await fetchAllAdminRows(() => client.from("orders")
       .select("id,user_id,provider_order_id,service_name,target_url,quantity,charge,status,start_count,remains,created_at,updated_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    const userIds = [...new Set((orders || []).map(order => order.user_id))];
+      .order("created_at", { ascending: false }).order("id", { ascending: true }));
+    const userIds = [...new Set(orders.map(order => order.user_id))];
     let profiles = [];
-    if (userIds.length) {
-      const result = await client.from("profiles").select("id,email,full_name").in("id", userIds);
-      if (result.error) throw result.error;
-      profiles = result.data || [];
+    for (let index = 0; index < userIds.length; index += 200) {
+      const idBatch = userIds.slice(index, index + 200);
+      const profileBatch = await fetchAllAdminRows(() => client.from("profiles")
+        .select("id,email,full_name").in("id", idBatch).order("id", { ascending: true }));
+      profiles.push(...profileBatch);
     }
     const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
-    adminOrderRows = (orders || []).map(order => ({ ...order, _profile: profileMap.get(order.user_id) || {} }));
+    adminOrderRows = orders.map(order => ({ ...order, _profile: profileMap.get(order.user_id) || {} }));
+    adminOrderPage = 0;
     const providerReviewCount = adminOrderRows.filter(orderNeedsProviderReview).length;
     const providerReviewAlert = $("admin-provider-review-alert");
     if (providerReviewAlert) {
@@ -2162,15 +2176,14 @@ async function loadAdminOrders() {
     // Refund ledger amounts are customer-side INR credits, not provider API charge values.
     const orderIds = adminOrderRows.map(order => order.id).filter(Boolean);
     let refundTotals = new Map();
-    if (orderIds.length) {
-      const { data: refundRows, error: refundError } = await client
-        .from("wallet_ledger")
+    for (let index = 0; index < orderIds.length; index += 200) {
+      const idBatch = orderIds.slice(index, index + 200).map(String);
+      const refundRows = await fetchAllAdminRows(() => client.from("wallet_ledger")
         .select("reference_id,amount")
         .eq("reference_type", "order")
         .eq("entry_type", "refund")
-        .in("reference_id", orderIds.map(String));
-      if (refundError) throw refundError;
-      (refundRows || []).forEach(row => {
+        .in("reference_id", idBatch));
+      refundRows.forEach(row => {
         const key = String(row.reference_id);
         refundTotals.set(key, (refundTotals.get(key) || 0) + (Number(row.amount) || 0));
       });
