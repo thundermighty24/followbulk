@@ -1245,3 +1245,32 @@ body { background: #f6f7fb; }
   outline-offset:3px !important;
 }
 
+/* Admin order-history pagination */
+.admin-page .admin-order-pagination {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:18px 0 8px;
+  padding:12px;
+  border:1px solid rgba(160,184,225,.18);
+  border-radius:12px;
+  background:rgba(13,24,48,.72);
+  color:#dce7fb;
+  font-size:12px;
+  font-weight:700;
+}
+.admin-page .admin-order-pagination span {
+  color:#dce7fb;
+  font-variant-numeric:tabular-nums;
+}
+.admin-page .admin-order-pagination .btn:disabled {
+  opacity:.42;
+  cursor:not-allowed;
+  transform:none;
+}
+@media(max-width:420px) {
+  .admin-page .admin-order-pagination { gap:8px; padding:10px 8px; }
+  .admin-page .admin-order-pagination .btn { padding:9px 11px; }
+}
