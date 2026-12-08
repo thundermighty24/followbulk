@@ -1496,26 +1496,6 @@ async function loadAdminWalletRequests() {
 }
 
 
-async function sendWalletEmailNotification(requestId) {
-  try {
-    const { data, error } = await client.functions.invoke("wallet-email-notification", {
-      body: { request_id: requestId }
-    });
-    if (error) throw error;
-    if (data?.sent) {
-      console.info("Followbulk wallet email notification sent.");
-    } else {
-      console.info("Wallet email notification is not active yet:", data?.reason || "not configured");
-    }
-    return data;
-  } catch (error) {
-    // Email delivery is a separate convenience. It must never undo or block
-    // a wallet decision that has already been recorded securely.
-    console.warn("Wallet email notification could not be sent:", error);
-    return { sent: false, reason: "notification_unavailable" };
-  }
-}
-
 async function approveWalletRequest(requestId) {
   if (!isAdmin) return;
 
@@ -1539,7 +1519,6 @@ async function approveWalletRequest(requestId) {
     setMessage("admin-message", "Request approved and ledger credit recorded.", "success");
 
     await Promise.all([loadAdminWalletRequests(), loadAdminStats()]);
-    await sendWalletEmailNotification(requestId);
 
   } catch (error) {
     setMessage("admin-message", "Approval failed: " + error.message);
@@ -1574,7 +1553,6 @@ async function rejectWalletRequest(requestId) {
     setMessage("admin-message", "Request rejected.", "success");
 
     await Promise.all([loadAdminWalletRequests(), loadAdminStats()]);
-    await sendWalletEmailNotification(requestId);
 
   } catch (error) {
     setMessage("admin-message", "Rejection failed: " + error.message);
