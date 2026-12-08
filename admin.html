@@ -21,6 +21,7 @@
     <a href="#admin-customer-panel" data-admin-view="customers">Customers</a>
     <a href="#admin-order-panel" data-admin-view="orders">Recent orders</a>
     <a href="#admin-transactions-panel" data-admin-view="transactions">Transactions & reconciliation</a>
+    <a href="#admin-activity-panel" data-admin-view="activity">Admin activity log</a>
     <a href="customer.html">Customer site</a>
     <a href="index.html">Home</a>
   </nav>
@@ -91,6 +92,7 @@
       <button class="admin-quick-link" type="button" data-admin-view="customers"><span>♙</span><strong>Customers</strong><small>Account directory</small></button>
       <button class="admin-quick-link" type="button" data-admin-view="orders"><span>☷</span><strong>Orders</strong><small>Order monitoring</small></button>
       <button class="admin-quick-link" type="button" data-admin-view="transactions"><span>⇄</span><strong>Transactions</strong><small>Payment reconciliation</small></button>
+      <button class="admin-quick-link" type="button" data-admin-view="activity"><span>◷</span><strong>Activity log</strong><small>Admin change history</small></button>
     </div>
     <p class="admin-view-hint" id="admin-view-hint">Choose a workspace above. Only the selected workspace will be shown.</p>
 
@@ -309,6 +311,19 @@
         <div id="admin-ledger-list" class="empty">Loading wallet ledger...</div>
       </div>
       <p id="admin-transaction-message" class="message"></p>
+    </article>
+
+
+    <article class="dash-card admin-panel admin-workspace-panel" id="admin-activity-panel" data-admin-panel="activity" hidden>
+      <div class="section-heading">
+        <div><div class="eyebrow">SECURITY & ACCOUNTABILITY</div><h3>Administrator activity log</h3>
+          <p>Recent recorded administrator changes to customer profiles, wallet reviews, pricing and provider order references.</p>
+          <p class="admin-field-hint">Shows up to 200 recent events. Events created before this feature was installed are not available here.</p>
+          <strong id="admin-activity-count">—</strong>
+        </div>
+        <button class="btn btn-light btn-small" id="admin-refresh-activity" type="button">Refresh</button>
+      </div>
+      <div id="admin-activity-list" class="empty">Open this workspace to load the activity log.</div>
     </article>
 
     <article class="dash-card admin-panel admin-workspace-panel" id="admin-customer-panel" data-admin-panel="customers" hidden>
