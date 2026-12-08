@@ -601,6 +601,23 @@ body { background: #f6f7fb; }
 .customer-page[data-theme="gaming"] { --fb-accent:#f12b42; --fb-accent-2:#ff8a42; --fb-bg:#100b0d; --fb-surface:#1c1216; --fb-surface-2:#2a171c; }
 .customer-page[data-theme="elite"] { --fb-accent:#8656ff; --fb-accent-2:#29b8ff; --fb-bg:#0c0b20; --fb-surface:#191638; --fb-surface-2:#24204b; }
 .customer-page[data-theme="ultimate"] { --fb-accent:#7657ff; --fb-accent-2:#20b9ff; }
+
+.customer-page[data-theme="arctic"] { --fb-bg:#edf4fb; --fb-surface:#ffffff; --fb-surface-2:#e3edf7; --fb-text:#17263a; --fb-muted:#52677f; --fb-line:rgba(39,75,112,.18); --fb-accent:#2878d0; --fb-accent-2:#55c5e8; }
+.customer-page[data-theme="arctic"] input,.customer-page[data-theme="arctic"] select,.customer-page[data-theme="arctic"] textarea { background:#fff; color:#17263a; border-color:#c7d7e8; }
+.customer-page[data-theme="arctic"] .hero-panel { background:radial-gradient(circle at 80% 10%,#9de7fa,transparent 34%),linear-gradient(145deg,#fff,#dceaf7); }
+.customer-page[data-theme="arctic"] .btn-light,.customer-page[data-theme="arctic"] .btn-ghost { color:#17263a; }
+.customer-page[data-theme="emerald"] { --fb-bg:#071711; --fb-surface:#10271d; --fb-surface-2:#19382a; --fb-text:#effcf3; --fb-muted:#a8c8b2; --fb-line:rgba(151,211,170,.2); --fb-accent:#159b68; --fb-accent-2:#d5b76a; }
+.customer-page[data-theme="sunset"] { --fb-bg:#1b100d; --fb-surface:#2c1b17; --fb-surface-2:#43251c; --fb-text:#fff4e9; --fb-muted:#d4b5a2; --fb-line:rgba(255,190,145,.2); --fb-accent:#f06445; --fb-accent-2:#f5b942; }
+.customer-page[data-theme="rose"] { --fb-bg:#1b101b; --fb-surface:#2b1a2b; --fb-surface-2:#43243c; --fb-text:#fff1fa; --fb-muted:#d6b5cc; --fb-line:rgba(245,173,218,.2); --fb-accent:#d94e9b; --fb-accent-2:#f4a6c9; }
+.customer-page[data-theme="mono"] { --fb-bg:#101214; --fb-surface:#1c2024; --fb-surface-2:#292e33; --fb-text:#f4f6f8; --fb-muted:#aeb6bd; --fb-line:rgba(220,228,235,.17); --fb-accent:#aeb8c2; --fb-accent-2:#f0f3f5; }
+.customer-page[data-theme="aurora"] { --fb-bg:#06171b; --fb-surface:#0d292d; --fb-surface-2:#123b40; --fb-text:#eafffb; --fb-muted:#a4cfca; --fb-line:rgba(119,231,214,.2); --fb-accent:#18b7a3; --fb-accent-2:#71e5d1; }
+.swatch-arctic { background:linear-gradient(120deg,#ffffff,#b9e8f5 55%,#4c91cf); }
+.swatch-emerald { background:radial-gradient(circle at 75% 25%,#d5b76a,transparent 27%),linear-gradient(120deg,#071711,#159b68); }
+.swatch-sunset { background:radial-gradient(circle at 75% 25%,#f5b942,transparent 27%),linear-gradient(120deg,#1b100d,#f06445); }
+.swatch-rose { background:radial-gradient(circle at 75% 25%,#f4a6c9,transparent 27%),linear-gradient(120deg,#1b101b,#d94e9b); }
+.swatch-mono { background:linear-gradient(120deg,#101214,#626d77 55%,#e6eaee); }
+.swatch-aurora { background:radial-gradient(circle at 75% 25%,#71e5d1,transparent 28%),linear-gradient(120deg,#06171b,#18b7a3); }
+
 .theme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:22px; }
 .theme-card { display:flex; flex-direction:column; align-items:flex-start; gap:9px; text-align:left; padding:16px; border:1px solid var(--fb-line); border-radius:18px; cursor:pointer; transition:transform .2s,border-color .2s,box-shadow .2s; }
 .theme-card:hover { transform:translateY(-3px); }
