@@ -1973,6 +1973,45 @@ async function loadAdminCustomers() {
   }
 }
 
+
+/* ADMIN ACTIVITY LOG */
+async function loadAdminActivityLog() {
+  if (!currentUser || !isAdmin) return;
+  const holder = $("admin-activity-list");
+  const count = $("admin-activity-count");
+  if (!holder) return;
+  holder.textContent = "Loading administrator activity...";
+  try {
+    const { data, error } = await client.from("admin_activity_log")
+      .select("id,actor_id,action,entity_type,entity_id,summary,before_data,after_data,created_at")
+      .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200);
+    if (error) throw error;
+    const rows = data || [];
+    if (count) count.textContent = rows.length.toLocaleString("en-IN") + " recent events";
+    if (!rows.length) {
+      holder.className = "empty";
+      holder.textContent = "No administrator changes have been recorded yet. New supported changes will appear here.";
+      return;
+    }
+    holder.className = "admin-finance-list";
+    holder.innerHTML = rows.map(entry => {
+      const details = [];
+      if (entry.before_data && Object.keys(entry.before_data).length) details.push("Before: " + JSON.stringify(entry.before_data));
+      if (entry.after_data && Object.keys(entry.after_data).length) details.push("After: " + JSON.stringify(entry.after_data));
+      return '<article class="admin-finance-row"><div class="admin-finance-row-main">' +
+        '<strong>' + escapeHTML(entry.summary || entry.action) + '</strong>' +
+        '<small>' + escapeHTML(entry.entity_type || "record") + ' · ' + escapeHTML(entry.entity_id || "—") + '</small>' +
+        '<small>Administrator ID: ' + escapeHTML(entry.actor_id || "Unavailable") + '</small>' +
+        '<small>' + escapeHTML(details.join(" · ") || "No field details") + '</small>' +
+        '</div><div class="admin-finance-amount">' + escapeHTML(formatDate(entry.created_at)) + '</div></article>';
+    }).join("");
+  } catch (error) {
+    holder.className = "empty";
+    holder.textContent = "Unable to load administrator activity: " + error.message;
+    console.error("Admin activity log error:", error);
+  }
+}
+
 /* ADMIN ORDERS */
 
 function orderNeedsProviderReview(order) {
@@ -2637,6 +2676,7 @@ function showAdminView(view, scroll = true) {
     customers: "Customer workspace — review registered customer accounts.",
     orders: "Orders workspace — monitor recorded orders.",
     transactions: "Finance workspace — reconcile top-up requests against wallet-ledger entries.",
+    activity: "Administrator activity — review recorded profile, wallet, pricing and order-reference changes.",
     overview: "Dashboard overview."
   };
   if (hint) hint.textContent = labels[view] || labels.overview;
@@ -2650,6 +2690,7 @@ function showAdminView(view, scroll = true) {
   if (view === "customers") loadAdminCustomers();
   if (view === "orders") loadAdminOrders();
   if (view === "transactions") loadAdminTransactions();
+  if (view === "activity") loadAdminActivityLog();
 }
 
 async function loadConfiguredQr() {
@@ -2786,6 +2827,7 @@ function setupEvents() {
   on("topup-form", "submit", submitTopup);
   on("admin-refresh-wallet", "click", loadAdminWalletRequests);
   on("admin-refresh-transactions", "click", loadAdminTransactions);
+  on("admin-refresh-activity", "click", loadAdminActivityLog);
   on("admin-reconcile-search", "input", renderAdminTopupReconciliation);
   on("admin-reconcile-status", "change", renderAdminTopupReconciliation);
   on("admin-ledger-search", "input", renderAdminWalletLedger);
