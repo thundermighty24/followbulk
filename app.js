@@ -1817,43 +1817,57 @@ function renderAdminCustomers() {
   }).join("");
 }
 
+async function fetchAllAdminRows(buildQuery, pageSize = 500) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const result = await buildQuery().range(offset, offset + pageSize - 1);
+    if (result.error) throw result.error;
+    const batch = result.data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return rows;
+}
+
 async function loadAdminCustomers() {
   if (!isAdmin) return;
   const holder = $("admin-customer-list");
   if (!holder) return;
   holder.textContent = "Loading customer activity and wallet data...";
   try {
-    const [profileResult, orderResult] = await Promise.all([
-      client.from("profiles").select("id,email,full_name,role,created_at").eq("role", "customer").order("created_at", { ascending: false }).limit(500),
-      client.from("orders").select("id,user_id,service_name,quantity,charge,status,created_at").order("created_at", { ascending: false }).limit(1000)
+    const [profiles, allOrders] = await Promise.all([
+      fetchAllAdminRows(() => client.from("profiles").select("id,email,full_name,role,created_at")
+        .eq("role", "customer").order("created_at", { ascending: false }).order("id", { ascending: true })),
+      fetchAllAdminRows(() => client.from("orders").select("id,user_id,service_name,quantity,charge,status,created_at")
+        .order("created_at", { ascending: false }).order("id", { ascending: true }))
     ]);
-    if (profileResult.error) throw profileResult.error;
-    if (orderResult.error) throw orderResult.error;
-    const profiles = profileResult.data || [];
     const ids = profiles.map(profile => profile.id);
     const orderMap = new Map();
-    (orderResult.data || []).forEach(order => {
+    allOrders.forEach(order => {
       if (!orderMap.has(order.user_id)) orderMap.set(order.user_id, []);
       orderMap.get(order.user_id).push(order);
     });
 
-    const customerOrderIds = (orderResult.data || []).map(order => order.id).filter(Boolean);
+    const customerOrderIds = allOrders.map(order => order.id).filter(Boolean);
     const refundTotals = new Map();
     let refundsAvailable = true;
     if (customerOrderIds.length) {
-      const refundResult = await client.from("wallet_ledger")
-        .select("reference_id,amount")
-        .eq("reference_type", "order")
-        .eq("entry_type", "refund")
-        .in("reference_id", customerOrderIds.map(String));
-      if (refundResult.error) {
+      try {
+        for (let index = 0; index < customerOrderIds.length; index += 200) {
+          const idBatch = customerOrderIds.slice(index, index + 200).map(String);
+          const refundRows = await fetchAllAdminRows(() => client.from("wallet_ledger")
+            .select("reference_id,amount")
+            .eq("reference_type", "order")
+            .eq("entry_type", "refund")
+            .in("reference_id", idBatch));
+          refundRows.forEach(row => {
+            const key = String(row.reference_id);
+            refundTotals.set(key, (refundTotals.get(key) || 0) + (Number(row.amount) || 0));
+          });
+        }
+      } catch (refundError) {
         refundsAvailable = false;
-        console.warn("Admin customer refund totals unavailable:", refundResult.error);
-      } else {
-        (refundResult.data || []).forEach(row => {
-          const key = String(row.reference_id);
-          refundTotals.set(key, (refundTotals.get(key) || 0) + (Number(row.amount) || 0));
-        });
+        console.warn("Admin customer refund totals unavailable:", refundError);
       }
     }
 
@@ -1862,30 +1876,32 @@ async function loadAdminCustomers() {
     let ledgerAvailable = true;
     let topupsAvailable = true;
     if (ids.length) {
-      const [ledgerResult, topupResult] = await Promise.all([
-        client.from("wallet_ledger")
-          .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
-          .in("user_id", ids)
-          .order("created_at", { ascending: false })
-          .limit(1000),
-        client.from("wallet_requests")
-          .select("id,user_id,amount,status,created_at")
-          .in("user_id", ids)
-          .eq("status", "pending")
-          .order("created_at", { ascending: false })
-          .limit(500)
-      ]);
-      if (ledgerResult.error) {
+      try {
+        for (let index = 0; index < ids.length; index += 200) {
+          const idBatch = ids.slice(index, index + 200);
+          const batchRows = await fetchAllAdminRows(() => client.from("wallet_ledger")
+            .select("id,user_id,amount,entry_type,reference_type,reference_id,description,created_at")
+            .in("user_id", idBatch)
+            .order("created_at", { ascending: false }).order("id", { ascending: true }));
+          ledgerRows.push(...batchRows);
+        }
+      } catch (ledgerError) {
         ledgerAvailable = false;
-        console.warn("Admin wallet ledger history unavailable:", ledgerResult.error);
-      } else {
-        ledgerRows = ledgerResult.data || [];
+        console.warn("Admin wallet ledger history unavailable:", ledgerError);
       }
-      if (topupResult.error) {
+      try {
+        for (let index = 0; index < ids.length; index += 200) {
+          const idBatch = ids.slice(index, index + 200);
+          const batchRows = await fetchAllAdminRows(() => client.from("wallet_requests")
+            .select("id,user_id,amount,status,created_at")
+            .in("user_id", idBatch)
+            .eq("status", "pending")
+            .order("created_at", { ascending: false }).order("id", { ascending: true }));
+          pendingTopups.push(...batchRows);
+        }
+      } catch (topupError) {
         topupsAvailable = false;
-        console.warn("Pending top-up summary unavailable:", topupResult.error);
-      } else {
-        pendingTopups = topupResult.data || [];
+        console.warn("Pending top-up summary unavailable:", topupError);
       }
     }
 
