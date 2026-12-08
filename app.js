@@ -121,7 +121,7 @@ function detectCategory(service) {
 
 /* CUSTOMER NAVIGATION AND OVERVIEW */
 function applyCustomerTheme(theme, announce = false) {
-  const allowed = ["ultimate", "cyber", "gaming", "elite"];
+  const allowed = ["ultimate", "cyber", "gaming", "elite", "arctic", "emerald", "sunset", "rose", "mono", "aurora"];
   const selected = allowed.includes(theme) ? theme : "ultimate";
   document.body.dataset.theme = selected;
   document.querySelectorAll("[data-theme-choice]").forEach(button => {
