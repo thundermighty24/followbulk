@@ -107,36 +107,37 @@ function detectPlatform(service) {
 }
 
 function detectCategory(service) {
-  // The provider's category is the authoritative classification. Do not let
-  // incidental words in a long description (for example "followers") move a
-  // Song Promotion service into the Followers category.
   const providerCategory = String(service.category || "").trim();
   const explicit = providerCategory.toLowerCase();
+  const serviceName = String(service.name || "").toLowerCase();
 
-  if (explicit && !["general", "other", "other services"].includes(explicit)) {
-    if (/song\s*promotion/.test(explicit)) return providerCategory;
-    if (/follower|subscriber|member/.test(explicit)) return "Followers & Subscribers";
-    if (/like|reaction/.test(explicit)) return "Likes & Reactions";
-    if (/view|impression|watch/.test(explicit)) return "Views & Watch";
-    if (/comment|reply/.test(explicit)) return "Comments";
-    if (/share|forward/.test(explicit)) return "Shares";
-    if (/save|bookmark/.test(explicit)) return "Saves";
-    if (/story/.test(explicit)) return "Stories";
-    if (/live|stream/.test(explicit)) return "Live & Streaming";
-    return providerCategory;
+  // Preserve clear provider-specific categories, but some provider categories
+  // intentionally bundle several service types together. For those, classify
+  // from the service name so comments/views are not all grouped as likes.
+  if (/song\s*promotion/.test(explicit) || /song\s*promotion/.test(serviceName)) {
+    return "Instagram Song Promotion";
   }
 
-  // Fallback only when the provider did not supply a useful category.
-  const text = `${service.name || ""} ${service.description || ""}`.toLowerCase();
-  if (/song\s*promotion/.test(text)) return "Instagram Song Promotion";
+  const bundledCategory =
+    /auto\s*likes?\s*\/\s*views?\s*\/\s*comments?/.test(explicit) ||
+    /likes?\s*\/\s*views?\s*\/\s*comments?/.test(explicit) ||
+    /comments?\s*\/\s*views?/.test(explicit);
+
+  const text = bundledCategory
+    ? serviceName
+    : (explicit && !["general", "other", "other services"].includes(explicit)
+        ? explicit
+        : `${serviceName} ${String(service.description || "").toLowerCase()}`);
+
   if (/follower|subscriber|member/.test(text)) return "Followers & Subscribers";
-  if (/like|reaction/.test(text)) return "Likes & Reactions";
-  if (/view|impression|watch/.test(text)) return "Views & Watch";
   if (/comment|reply/.test(text)) return "Comments";
-  if (/share|forward/.test(text)) return "Shares";
+  if (/view|impression|watch/.test(text)) return "Views & Watch";
+  if (/like|reaction/.test(text)) return "Likes & Reactions";
+  if (/share|forward|repost/.test(text)) return "Shares";
   if (/save|bookmark/.test(text)) return "Saves";
   if (/story/.test(text)) return "Stories";
   if (/live|stream/.test(text)) return "Live & Streaming";
+
   return providerCategory || "Other Services";
 }
 
