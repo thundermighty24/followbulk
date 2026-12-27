@@ -1,0 +1,1 @@
+Deno.serve((_req: Request) => new Response(JSON.stringify({ error: "PhonePe gateway has been disabled. Please use the Followbulk manual UPI QR top-up process." }), { status: 410, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } }));
