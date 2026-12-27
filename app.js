@@ -125,7 +125,7 @@ function detectCategory(service) {
 
   const text = bundledCategory
     ? serviceName
-    : (explicit && !["general", "other", "other services"].includes(explicit)
+    : (explicit && !["general", "other", "other services", "private"].includes(explicit)
         ? explicit
         : `${serviceName} ${String(service.description || "").toLowerCase()}`);
 
