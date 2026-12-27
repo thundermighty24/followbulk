@@ -107,8 +107,28 @@ function detectPlatform(service) {
 }
 
 function detectCategory(service) {
-  const text = `${service.name || ""} ${service.category || ""} ${service.description || ""}`.toLowerCase();
+  // The provider's category is the authoritative classification. Do not let
+  // incidental words in a long description (for example "followers") move a
+  // Song Promotion service into the Followers category.
+  const providerCategory = String(service.category || "").trim();
+  const explicit = providerCategory.toLowerCase();
 
+  if (explicit && !["general", "other", "other services"].includes(explicit)) {
+    if (/song\s*promotion/.test(explicit)) return providerCategory;
+    if (/follower|subscriber|member/.test(explicit)) return "Followers & Subscribers";
+    if (/like|reaction/.test(explicit)) return "Likes & Reactions";
+    if (/view|impression|watch/.test(explicit)) return "Views & Watch";
+    if (/comment|reply/.test(explicit)) return "Comments";
+    if (/share|forward/.test(explicit)) return "Shares";
+    if (/save|bookmark/.test(explicit)) return "Saves";
+    if (/story/.test(explicit)) return "Stories";
+    if (/live|stream/.test(explicit)) return "Live & Streaming";
+    return providerCategory;
+  }
+
+  // Fallback only when the provider did not supply a useful category.
+  const text = `${service.name || ""} ${service.description || ""}`.toLowerCase();
+  if (/song\s*promotion/.test(text)) return "Instagram Song Promotion";
   if (/follower|subscriber|member/.test(text)) return "Followers & Subscribers";
   if (/like|reaction/.test(text)) return "Likes & Reactions";
   if (/view|impression|watch/.test(text)) return "Views & Watch";
@@ -117,8 +137,7 @@ function detectCategory(service) {
   if (/save|bookmark/.test(text)) return "Saves";
   if (/story/.test(text)) return "Stories";
   if (/live|stream/.test(text)) return "Live & Streaming";
-
-  return service.category || "Other Services";
+  return providerCategory || "Other Services";
 }
 
 /* CUSTOMER NAVIGATION AND OVERVIEW */
