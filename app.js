@@ -121,7 +121,9 @@ function detectCategory(service) {
   const bundledCategory =
     /auto\s*likes?\s*\/\s*views?\s*\/\s*comments?/.test(explicit) ||
     /likes?\s*\/\s*views?\s*\/\s*comments?/.test(explicit) ||
-    /comments?\s*\/\s*views?/.test(explicit);
+    /comments?\s*\/\s*views?/.test(explicit) ||
+    /reactions?\s*\+?\s*views?|views?\s*\+?\s*reactions?/.test(explicit) ||
+    /likes?\s*\+\s*followers?/.test(explicit);
 
   const text = bundledCategory
     ? serviceName
@@ -129,10 +131,13 @@ function detectCategory(service) {
         ? explicit
         : `${serviceName} ${String(service.description || "").toLowerCase()}`);
 
+  // Keep provider services that combine two actions in a dedicated group.
+  if (/reaction/.test(text) && /view/.test(text)) return "Reactions & Views";
+  if (/like/.test(text) && /follower/.test(text)) return "Likes & Followers";
+  if (/story/.test(text)) return "Stories";
+  if (/comment\s+likes?/.test(text)) return "Likes & Reactions";
   if (/follower|subscriber|member/.test(text)) return "Followers & Subscribers";
   if (/comment|reply/.test(text)) return "Comments";
-  // Story-specific services take priority over generic view keywords.
-  if (/story/.test(text)) return "Stories";
   if (/view|impression|watch/.test(text)) return "Views & Watch";
   if (/like|reaction/.test(text)) return "Likes & Reactions";
   if (/share|forward|repost/.test(text)) return "Shares";
