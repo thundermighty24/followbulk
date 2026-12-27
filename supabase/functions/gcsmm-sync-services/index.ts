@@ -100,6 +100,8 @@ Deno.serve(async (req: Request) => {
     // 4. Validate and convert provider records.
     const rows: Array<Record<string, unknown>> = [];
     let skipped = 0;
+    let skipped_out_of_range = 0;
+    const MAX_POSTGRES_INTEGER = 2_147_483_647;
 
     for (const item of providerServices) {
       if (!item || typeof item !== "object") {
@@ -125,9 +127,25 @@ Deno.serve(async (req: Request) => {
         !Number.isInteger(min) ||
         !Number.isInteger(max) ||
         min < 0 ||
-        max < min
+        max < min ||
+        !Number.isSafeInteger(min) ||
+        !Number.isSafeInteger(max)
       ) {
         skipped++;
+        continue;
+      }
+
+      // PostgreSQL integer columns are signed 32-bit. Skip only the
+      // provider records that exceed this supported range so the rest
+      // of the catalogue can still be imported.
+      if (min > MAX_POSTGRES_INTEGER || max > MAX_POSTGRES_INTEGER) {
+        skipped++;
+        skipped_out_of_range++;
+        console.warn("Skipped service with quantity limit outside database range", {
+          provider_service_id: String(providerId),
+          min_quantity: min,
+          max_quantity: max,
+        });
         continue;
       }
 
@@ -193,6 +211,7 @@ Deno.serve(async (req: Request) => {
       provider_total: providerServices.length,
       synced,
       skipped,
+      skipped_out_of_range,
       batches: Math.ceil(rows.length / batchSize),
     });
   } catch (error) {
