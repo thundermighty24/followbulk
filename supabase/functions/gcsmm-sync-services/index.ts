@@ -54,6 +54,11 @@ Deno.serve(async (req: Request) => {
       throw new Error("A required server secret is missing");
     }
 
+    // Record the start of this full sync. After every valid batch succeeds,
+    // any previously active service not refreshed by this catalogue is
+    // deactivated so discontinued provider services are not offered to customers.
+    const syncStartedAt = new Date().toISOString();
+
     // 3. Fetch the GCSMM catalogue with a 30-second timeout.
     const providerBody = new URLSearchParams({
       key: gcsmmKey,
@@ -167,8 +172,8 @@ Deno.serve(async (req: Request) => {
       throw new Error("No valid services were received from GCSMM");
     }
 
-    // 5. Upsert in batches of 100. Only provider catalogue fields are sent;
-    // active flags and Followbulk markup fields are intentionally untouched.
+    // 5. Upsert in batches of 100. Provider catalogue fields are refreshed;
+    // Followbulk markup fields are intentionally untouched.
     const batchSize = 100;
     let synced = 0;
 
@@ -204,7 +209,35 @@ Deno.serve(async (req: Request) => {
       synced += batch.length;
     }
 
-    // 6. Report the result.
+    // 6. Deactivate previously active services that were absent from the
+    // completed provider catalogue. This runs only after every valid batch
+    // was imported successfully; existing inactive flags remain unchanged.
+    const staleUrl = new URL(`${supabaseUrl}/rest/v1/services`);
+    staleUrl.searchParams.set("updated_at", `lt.${syncStartedAt}`);
+    staleUrl.searchParams.set("active", "eq.true");
+
+    const staleResponse = await fetch(staleUrl.toString(), {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": supabaseKey,
+        "Authorization": `Bearer ${supabaseKey}`,
+        "Prefer": "return=representation",
+      },
+      body: JSON.stringify({ active: false }),
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    if (!staleResponse.ok) {
+      const errorText = await staleResponse.text();
+      console.error("Stale service deactivation failed:", staleResponse.status, errorText.slice(0, 1000));
+      throw new Error("Catalogue imported, but stale service deactivation failed");
+    }
+
+    const deactivatedRows = await staleResponse.json();
+    const deactivated = Array.isArray(deactivatedRows) ? deactivatedRows.length : 0;
+
+    // 7. Report the result.
     return jsonResponse({
       success: true,
       message: "GCSMM services synced successfully",
@@ -212,6 +245,7 @@ Deno.serve(async (req: Request) => {
       synced,
       skipped,
       skipped_out_of_range,
+      deactivated,
       batches: Math.ceil(rows.length / batchSize),
     });
   } catch (error) {
