@@ -1,0 +1,215 @@
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "https://thundermighty24.github.io",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-sync-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+    },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "POST method required" }, 405);
+  }
+
+  try {
+    // 1. Require the private sync secret before reading provider/database data.
+    const expectedSecret = Deno.env.get("GCSMM_SYNC_SECRET");
+    const suppliedSecret = req.headers.get("x-sync-secret");
+
+    if (!expectedSecret || suppliedSecret !== expectedSecret) {
+      return jsonResponse({ error: "Unauthorized sync request" }, 401);
+    }
+
+    // 2. Read server-side credentials only.
+    const gcsmmKey = Deno.env.get("GCSMM_API_KEY");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const secretKeysText = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const legacyServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+    let supabaseKey = legacyServiceKey;
+
+    if (secretKeysText) {
+      try {
+        const secretKeys = JSON.parse(secretKeysText);
+        supabaseKey = secretKeys?.default || supabaseKey;
+      } catch {
+        throw new Error("SUPABASE_SECRET_KEYS is not valid JSON");
+      }
+    }
+
+    if (!gcsmmKey || !supabaseUrl || !supabaseKey) {
+      throw new Error("A required server secret is missing");
+    }
+
+    // 3. Fetch the GCSMM catalogue with a 30-second timeout.
+    const providerBody = new URLSearchParams({
+      key: gcsmmKey,
+      action: "services",
+    });
+
+    const providerResponse = await fetch("https://www.gcsmm.in/api/v2", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: providerBody,
+      signal: AbortSignal.timeout(30_000),
+    });
+
+    const providerText = await providerResponse.text();
+
+    if (!providerResponse.ok) {
+      console.error(
+        "GCSMM HTTP error:",
+        providerResponse.status,
+        "Ray ID:",
+        providerResponse.headers.get("cf-ray"),
+      );
+      throw new Error(`GCSMM provider returned HTTP ${providerResponse.status}`);
+    }
+
+    let providerServices: unknown;
+    try {
+      providerServices = JSON.parse(providerText);
+    } catch {
+      throw new Error("GCSMM returned invalid JSON");
+    }
+
+    if (!Array.isArray(providerServices)) {
+      const providerMessage =
+        providerServices && typeof providerServices === "object" &&
+          "error" in providerServices
+          ? String((providerServices as { error: unknown }).error)
+          : "GCSMM service list is not an array";
+      throw new Error(providerMessage);
+    }
+
+    // 4. Validate and convert provider records.
+    const rows: Array<Record<string, unknown>> = [];
+    let skipped = 0;
+
+    for (const item of providerServices) {
+      if (!item || typeof item !== "object") {
+        skipped++;
+        continue;
+      }
+
+      const service = item as Record<string, unknown>;
+      const providerId = service.service;
+      const name = service.name;
+      const rate = Number(service.rate);
+      const min = Number.parseInt(String(service.min), 10);
+      const max = Number.parseInt(String(service.max), 10);
+
+      if (
+        providerId === undefined ||
+        providerId === null ||
+        !String(providerId).trim() ||
+        typeof name !== "string" ||
+        !name.trim() ||
+        !Number.isFinite(rate) ||
+        rate <= 0 ||
+        !Number.isInteger(min) ||
+        !Number.isInteger(max) ||
+        min < 0 ||
+        max < min
+      ) {
+        skipped++;
+        continue;
+      }
+
+      rows.push({
+        provider_service_id: String(providerId),
+        name: name.trim(),
+        category: String(service.category || service.type || "General").trim() ||
+          "General",
+        description: service.description || service.desc
+          ? String(service.description || service.desc)
+          : null,
+        rate,
+        min_quantity: min,
+        max_quantity: max,
+      });
+    }
+
+    if (rows.length === 0) {
+      throw new Error("No valid services were received from GCSMM");
+    }
+
+    // 5. Upsert in batches of 100. Only provider catalogue fields are sent;
+    // active flags and Followbulk markup fields are intentionally untouched.
+    const batchSize = 100;
+    let synced = 0;
+
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const batch = rows.slice(i, i + batchSize);
+      const databaseResponse = await fetch(
+        `${supabaseUrl}/rest/v1/services?on_conflict=provider_service_id`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Prefer": "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify(batch),
+          signal: AbortSignal.timeout(30_000),
+        },
+      );
+
+      if (!databaseResponse.ok) {
+        const errorText = await databaseResponse.text();
+        console.error(
+          "Database import failed:",
+          databaseResponse.status,
+          errorText.slice(0, 1000),
+        );
+        throw new Error(
+          `Database import failed with HTTP ${databaseResponse.status}`,
+        );
+      }
+
+      synced += batch.length;
+    }
+
+    // 6. Report the result.
+    return jsonResponse({
+      success: true,
+      message: "GCSMM services synced successfully",
+      provider_total: providerServices.length,
+      synced,
+      skipped,
+      batches: Math.ceil(rows.length / batchSize),
+    });
+  } catch (error) {
+    console.error("Service sync failed:", error);
+
+    const message = error instanceof Error
+      ? error.name === "TimeoutError"
+        ? "A provider or database request timed out. No further sync batches were attempted."
+        : error.message
+      : "Unknown service sync error";
+
+    return jsonResponse(
+      {
+        success: false,
+        error: message,
+      },
+      500,
+    );
+  }
+});
