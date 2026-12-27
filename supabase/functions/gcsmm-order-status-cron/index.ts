@@ -38,7 +38,8 @@ function normalizeStatus(value: unknown) {
     "partially completed": "partial",
     canceled: "cancelled",
     cancelled: "cancelled",
-    failed: "failed"
+    failed: "failed",
+    refunded: "refunded"
   };
   return map[status] ?? null;
 }
@@ -75,7 +76,12 @@ async function fetchStatus(providerId: string) {
     return {
       status,
       startCount: safeInteger(data.start_count),
-      remains: safeInteger(data.remains)
+      remains: safeInteger(data.remains),
+      charge: typeof data.charge === "number" && Number.isFinite(data.charge) && data.charge >= 0
+        ? data.charge
+        : (typeof data.charge === "string" && /^\d+(?:\.\d+)?$/.test(data.charge.trim())
+          ? Number(data.charge.trim())
+          : null)
     };
   } finally {
     clearTimeout(timer);
@@ -125,30 +131,25 @@ Deno.serve(async (req: Request) => {
 
       try {
         const provider = await fetchStatus(providerId);
-        const patch: Record<string, unknown> = {
-          status: provider.status,
-          updated_at: new Date().toISOString()
-        };
-        if (provider.startCount !== null) patch.start_count = provider.startCount;
-        if (provider.remains !== null) patch.remains = provider.remains;
-
-        const { data: saved, error } = await db.from("orders")
-          .update(patch)
-          .eq("id", id)
-          .eq("user_id", userId)
-          .eq("provider_order_id", providerId)
-          .eq("updated_at", claimedUpdatedAt)
-          .in("status", ACTIVE)
-          .select("id")
-          .maybeSingle();
+        // Status and eligible refund are committed atomically in Postgres.
+        const { data: result, error } = await db.rpc("followbulk_apply_provider_status", {
+          p_order_id: id,
+          p_user_id: userId,
+          p_provider_order_id: providerId,
+          p_expected_updated_at: claimedUpdatedAt,
+          p_status: provider.status,
+          p_start_count: provider.startCount,
+          p_remains: provider.remains,
+          p_provider_charge: provider.charge
+        });
 
         if (error) {
           failed++;
-          console.error("Order status save failed:", id, error.message);
-        } else if (!saved) {
-          skipped++;
+          console.error("Atomic order status/refund failed:", id, error.message);
         } else {
-          updated++;
+          const outcome = Array.isArray(result) ? result[0] : result;
+          if (!outcome?.applied) skipped++;
+          else updated++;
         }
       } catch (error) {
         failed++;
