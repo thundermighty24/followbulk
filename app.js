@@ -131,11 +131,12 @@ function detectCategory(service) {
 
   if (/follower|subscriber|member/.test(text)) return "Followers & Subscribers";
   if (/comment|reply/.test(text)) return "Comments";
+  // Story-specific services take priority over generic view keywords.
+  if (/story/.test(text)) return "Stories";
   if (/view|impression|watch/.test(text)) return "Views & Watch";
   if (/like|reaction/.test(text)) return "Likes & Reactions";
   if (/share|forward|repost/.test(text)) return "Shares";
   if (/save|bookmark/.test(text)) return "Saves";
-  if (/story/.test(text)) return "Stories";
   if (/live|stream/.test(text)) return "Live & Streaming";
 
   return providerCategory || "Other Services";
